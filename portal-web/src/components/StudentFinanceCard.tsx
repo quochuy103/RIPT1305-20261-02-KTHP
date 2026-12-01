@@ -65,22 +65,8 @@ export function StudentFinanceCard({
             Khoản học phí &amp; Công nợ
           </CardTitle>
           <CardDescription>
-            Nguồn: Finance API (:3002) qua BFF (:3000)
+            Chi tiết học phí và tình trạng công nợ
           </CardDescription>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {state.fromCache && (
-            <Badge variant="outline" className="text-xs">
-              Từ Cache
-            </Badge>
-          )}
-          {state.httpStatus && (
-            <Badge
-              variant={state.httpStatus < 300 ? 'default' : 'destructive'}
-            >
-              HTTP {state.httpStatus}
-            </Badge>
-          )}
         </div>
       </CardHeader>
 
@@ -89,7 +75,7 @@ export function StudentFinanceCard({
       <CardContent className="pt-4">
         {state.loading && (
           <div className="space-y-3 py-6 text-sm text-slate-500">
-            Đang tải dữ liệu học phí từ Finance API...
+            Đang tải thông tin học phí...
           </div>
         )}
 
@@ -98,10 +84,10 @@ export function StudentFinanceCard({
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>
               {state.httpStatus === 503
-                ? 'Finance API không phản hồi (503)'
+                ? 'Hệ thống tài chính tạm thời gián đoạn'
                 : state.httpStatus === 404
-                  ? 'Không tìm thấy dữ liệu học phí (404)'
-                  : 'Lỗi tra cứu Finance API'}
+                  ? 'Không tìm thấy thông tin học phí'
+                  : 'Không thể tải thông tin học phí'}
             </AlertTitle>
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>

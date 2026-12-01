@@ -31,22 +31,8 @@ export function StudentAcademicCard({
             Hồ sơ sinh viên
           </CardTitle>
           <CardDescription>
-            Nguồn: Academic API (:3001) qua BFF (:3000)
+            Thông tin hồ sơ và kết quả học tập
           </CardDescription>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {state.fromCache && (
-            <Badge variant="outline" className="text-xs">
-              Từ Cache
-            </Badge>
-          )}
-          {state.httpStatus && (
-            <Badge
-              variant={state.httpStatus < 300 ? 'default' : 'destructive'}
-            >
-              HTTP {state.httpStatus}
-            </Badge>
-          )}
         </div>
       </CardHeader>
 
@@ -55,7 +41,7 @@ export function StudentAcademicCard({
       <CardContent className="pt-4">
         {state.loading && (
           <div className="space-y-3 py-6 text-sm text-slate-500">
-            Đang tải thông tin sinh viên từ Academic API...
+            Đang tải thông tin sinh viên...
           </div>
         )}
 
@@ -64,10 +50,10 @@ export function StudentAcademicCard({
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>
               {state.httpStatus === 503
-                ? 'Academic API không phản hồi (503)'
+                ? 'Hệ thống đào tạo tạm thời gián đoạn'
                 : state.httpStatus === 404
-                  ? 'Không tìm thấy sinh viên (404)'
-                  : 'Lỗi tra cứu Academic API'}
+                  ? 'Không tìm thấy sinh viên'
+                  : 'Không thể tải thông tin sinh viên'}
             </AlertTitle>
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>

@@ -8,7 +8,6 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -29,10 +28,6 @@ export function HomePage() {
             <CardTitle className="text-xl">
               Cổng thông tin tra cứu tổng hợp sinh viên
             </CardTitle>
-            <CardDescription>
-              Portal FE (:5173) chỉ gọi 1 cổng duy nhất Portal BFF (:3000) để
-              điều hướng sang Academic API (:3001) và Finance API (:3002).
-            </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -42,7 +37,7 @@ export function HomePage() {
               onClick={refresh}
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Làm mới (bỏ cache)
+              Làm mới
             </Button>
             <Link
               to={`/students/${activeId}`}

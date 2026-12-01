@@ -74,9 +74,9 @@ export function StudentsManagePage() {
       <Card className="lg:col-span-2">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>Danh sách sinh viên (Academic API)</CardTitle>
+            <CardTitle>Danh sách sinh viên</CardTitle>
             <CardDescription>
-              Dữ liệu lấy từ SQLite (academic.db) qua BFF (:3000)
+              Quản lý hồ sơ sinh viên trong hệ thống
             </CardDescription>
           </div>
           <Button
@@ -92,7 +92,7 @@ export function StudentsManagePage() {
         <CardContent>
           <div className="mb-4">
             <Input
-              placeholder="Lọc nhanh theo ngành học (debounce 350ms, VD: Kỹ thuật phần mềm)..."
+              placeholder="Lọc nhanh theo ngành học (VD: Kỹ thuật phần mềm)..."
               value={majorFilter}
               onChange={(e) => setMajorFilter(e.target.value)}
             />
@@ -162,7 +162,7 @@ export function StudentsManagePage() {
             Thêm sinh viên mới
           </CardTitle>
           <CardDescription>
-            POST /api/academic/students (React Hook Form + Zod)
+            Nhập thông tin để thêm hồ sơ sinh viên mới
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -21,6 +21,13 @@ function StatusBadge({
         ? 'destructive'
         : 'secondary';
 
+  const labelText =
+    status === 'UP'
+      ? 'Hoạt động'
+      : status === 'DOWN'
+        ? 'Tạm ngưng'
+        : 'Đang kiểm tra';
+
   return (
     <Badge variant={variant} className="gap-1.5 font-medium">
       <span
@@ -32,7 +39,7 @@ function StatusBadge({
               : 'bg-slate-400'
         }`}
       />
-      {label}: {status}
+      {label}: {labelText}
     </Badge>
   );
 }
@@ -95,8 +102,8 @@ export function Layout() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Activity className="h-4 w-4 text-slate-500" />
-            <StatusBadge label="Academic" status={servicesHealth.academic} />
-            <StatusBadge label="Finance" status={servicesHealth.finance} />
+            <StatusBadge label="Đào tạo" status={servicesHealth.academic} />
+            <StatusBadge label="Tài chính" status={servicesHealth.finance} />
             <Button
               variant="outline"
               size="icon"

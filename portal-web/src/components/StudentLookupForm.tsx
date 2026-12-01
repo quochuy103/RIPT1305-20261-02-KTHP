@@ -73,7 +73,7 @@ export function StudentLookupForm({
           <Label htmlFor="studentId">Mã sinh viên (VD: SV001)</Label>
           <Input
             id="studentId"
-            placeholder="Nhập mã sinh viên (SV001 - SV005, hoặc SV999 để test 404)..."
+            placeholder="Nhập mã sinh viên (ví dụ: SV001)..."
             {...register('studentId')}
           />
           {errors.studentId && (
@@ -100,14 +100,6 @@ export function StudentLookupForm({
             {id}
           </Badge>
         ))}
-        <span className="ml-2 text-slate-400">|</span>
-        <Badge
-          variant="outline"
-          className="cursor-pointer border-amber-300 text-amber-700 hover:bg-amber-50"
-          onClick={() => handleQuickPick('SV999')}
-        >
-          Test 404 (SV999)
-        </Badge>
       </div>
     </div>
   );

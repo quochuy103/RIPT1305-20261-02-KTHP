@@ -1,0 +1,67 @@
+<mxfile host="app.diagrams.net" modified="2026-12-02T02:22:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="request-flow" name="Request Flow - Topic 04">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Chủ đề 04 - Luồng yêu cầu REST API &amp; Portal BFF (200 / 400 / 404 / 503)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="220" y="20" width="700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="Người dùng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ui" value="Portal UI&#xa;(React 19 - :5173)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="200" y="80" width="160" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="bff" value="Portal BFF&#xa;(NestJS Gateway - :3000)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="450" y="80" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="acad" value="Academic API&#xa;(NestJS + SQLite - :3001)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="720" y="80" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="fin" value="Finance API&#xa;(NestJS + SQLite - :3002)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="940" y="80" width="180" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="1. Nhập mã SV (SV001)" style="endArrow=classic;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="90" y="180" as="sourcePoint" />
+            <mxPoint x="280" y="180" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" value="2. GET /api/academic/students/SV001" style="endArrow=classic;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="280" y="230" as="sourcePoint" />
+            <mxPoint x="540" y="230" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" value="3. GET /api/finance/tuitions/SV001" style="endArrow=classic;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="280" y="270" as="sourcePoint" />
+            <mxPoint x="540" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="err400" value="400 Bad Request: Nếu mã SV sai regex ^SV\d{3,6}$" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="290" y="310" width="240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="4a. Forward :3001/api/students/SV001" style="endArrow=classic;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="380" as="sourcePoint" />
+            <mxPoint x="810" y="380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="4b. Forward :3002/api/tuitions/SV001" style="endArrow=classic;html=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="540" y="420" as="sourcePoint" />
+            <mxPoint x="1030" y="420" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ok200" value="200 OK: Trả JSON Sinh viên &amp; Học phí (hoặc 404 Not Found nếu không tồn tại)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="540" y="460" width="490" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="err503" value="503 Service Unavailable: Nếu 1 API tắt/timeout (2500ms), Card còn lại vẫn hiển thị" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="540" y="520" width="490" height="40" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

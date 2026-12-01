@@ -1,0 +1,219 @@
+{
+  "info": {
+    "name": "Chủ đề 04 - REST API & Student Portal",
+    "_postman_id": "b62f8c7a-4b11-4d8e-9b7a-topic04portal",
+    "description": "Bộ sưu tập Postman trình diễn tích hợp ứng dụng thông qua REST API và Portal BFF (NestJS + SQLite + React 19).\n\nBiến cấu hình:\n- {{baseUrl}}: http://localhost:3000 (Portal BFF Gateway)\n- {{academicUrl}}: http://localhost:3001 (Academic API)\n- {{financeUrl}}: http://localhost:3002 (Finance API)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "academicUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "financeUrl",
+      "value": "http://localhost:3002",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Thành công (200 OK / 201 Created)",
+      "item": [
+        {
+          "name": "GET Health Check (Portal BFF & Upstream Services)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          }
+        },
+        {
+          "name": "GET Danh sách sinh viên (qua BFF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students"]
+            }
+          }
+        },
+        {
+          "name": "GET Thông tin sinh viên SV001 (qua BFF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students/SV001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students", "SV001"]
+            }
+          }
+        },
+        {
+          "name": "GET Khoản học phí SV001 (qua BFF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/tuitions/SV001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "finance", "tuitions", "SV001"]
+            }
+          }
+        },
+        {
+          "name": "POST Tạo sinh viên mới SV006 (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"SV006\",\n  \"fullName\": \"Đỗ Minh Khoa\",\n  \"email\": \"khoa.dm@university.edu.vn\",\n  \"major\": \"Kỹ thuật phần mềm\",\n  \"cohort\": \"K19\",\n  \"gpa\": 3.4,\n  \"academicStatus\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students"]
+            }
+          }
+        },
+        {
+          "name": "POST Thanh toán học phí SV001 (200 OK)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feeId\": \"FEE-2026-2\",\n  \"amount\": 500000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/tuitions/SV001/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "finance", "tuitions", "SV001", "pay"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Không tìm thấy dữ liệu (404 Not Found)",
+      "item": [
+        {
+          "name": "GET Sinh viên không tồn tại SV999 (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students/SV999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students", "SV999"]
+            }
+          }
+        },
+        {
+          "name": "GET Học phí sinh viên không tồn tại SV999 (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/tuitions/SV999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "finance", "tuitions", "SV999"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Dữ liệu đầu vào không hợp lệ (400 Bad Request)",
+      "item": [
+        {
+          "name": "GET Mã sinh viên sai định dạng abc@123 (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students/abc@123",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students", "abc@123"]
+            }
+          }
+        },
+        {
+          "name": "POST Tạo sinh viên thiếu trường & sai email (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"INVALID\",\n  \"fullName\": \"\",\n  \"email\": \"khong-hop-le\",\n  \"gpa\": 5.5\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Dịch vụ không phản hồi (503 Service Unavailable)",
+      "description": "Hướng dẫn demo:\n1. Tắt Finance API (port 3002), giữ Academic API (3001) và Portal BFF (3000) chạy.\n2. Gửi request GET Học phí SV001 qua {{baseUrl}} -> nhận 503 Service Unavailable.\n3. Gửi request GET Sinh viên SV001 qua {{baseUrl}} -> vẫn nhận 200 OK.",
+      "item": [
+        {
+          "name": "GET Học phí khi Finance API tắt (503)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/finance/tuitions/SV001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "finance", "tuitions", "SV001"]
+            }
+          }
+        },
+        {
+          "name": "GET Sinh viên khi Academic API vẫn sống (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/academic/students/SV001",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "academic", "students", "SV001"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ApiClientError, portalApi } from '@/lib/api';
+import { usePortalStore } from '@/stores/usePortalStore';
+import type { SliceResult, Student, TuitionResponse } from '@/types/portal';
+
+const initialSlice = <T>(): SliceResult<T> => ({
+  data: null,
+  loading: false,
+  error: null,
+  httpStatus: null,
+  fromCache: false,
+});
+
+export function useStudentPortal(studentId?: string) {
+  const [academic, setAcademic] = useState<SliceResult<Student>>(initialSlice);
+  const [finance, setFinance] = useState<SliceResult<TuitionResponse>>(initialSlice);
+
+  const getValidCache = usePortalStore((s) => s.getValidCache);
+  const setCacheEntry = usePortalStore((s) => s.setCacheEntry);
+  const invalidateStudent = usePortalStore((s) => s.invalidateStudent);
+  const addRecentSearch = usePortalStore((s) => s.addRecentSearch);
+  const setServicesHealth = usePortalStore((s) => s.setServicesHealth);
+  const setSelectedStudentId = usePortalStore((s) => s.setSelectedStudentId);
+
+  const fetchBoth = useCallback(
+    async (targetId: string, forceRefresh = false) => {
+      const normalized = targetId.trim().toUpperCase();
+      if (!normalized) return;
+
+      setSelectedStudentId(normalized);
+      addRecentSearch(normalized);
+
+      if (!forceRefresh) {
+        const cached = getValidCache(normalized);
+        if (cached) {
+          setAcademic({
+            data: cached.student,
+            loading: false,
+            error: cached.academicError,
+            httpStatus: cached.academicStatus,
+            fromCache: true,
+          });
+          setFinance({
+            data: cached.tuition,
+            loading: false,
+            error: cached.financeError,
+            httpStatus: cached.financeStatus,
+            fromCache: true,
+          });
+          return;
+        }
+      }
+
+      setAcademic({
+        data: null,
+        loading: true,
+        error: null,
+        httpStatus: null,
+        fromCache: false,
+      });
+      setFinance({
+        data: null,
+        loading: true,
+        error: null,
+        httpStatus: null,
+        fromCache: false,
+      });
+
+      const [acadRes, finRes] = await Promise.allSettled([
+        portalApi.getStudentById(normalized),
+        portalApi.getTuitionsByStudentId(normalized),
+      ]);
+
+      let nextStudent: Student | null = null;
+      let acadError: string | null = null;
+      let acadStatus: number | null = 200;
+
+      if (acadRes.status === 'fulfilled') {
+        nextStudent = acadRes.value;
+      } else {
+        const err = acadRes.reason;
+        acadStatus = err instanceof ApiClientError ? err.status : 500;
+        acadError =
+          err instanceof Error
+            ? err.message
+            : 'Lỗi không xác định từ Academic API';
+      }
+
+      let nextTuition: TuitionResponse | null = null;
+      let finError: string | null = null;
+      let finStatus: number | null = 200;
+
+      if (finRes.status === 'fulfilled') {
+        nextTuition = finRes.value;
+      } else {
+        const err = finRes.reason;
+        finStatus = err instanceof ApiClientError ? err.status : 500;
+        finError =
+          finStatus === 503
+            ? 'Dữ liệu học phí tạm thời không khả dụng (Finance API không phản hồi).'
+            : err instanceof Error
+              ? err.message
+              : 'Lỗi không xác định từ Finance API';
+      }
+
+      setAcademic({
+        data: nextStudent,
+        loading: false,
+        error: acadError,
+        httpStatus: acadStatus,
+        fromCache: false,
+      });
+
+      setFinance({
+        data: nextTuition,
+        loading: false,
+        error: finError,
+        httpStatus: finStatus,
+        fromCache: false,
+      });
+
+      setServicesHealth({
+        academic: acadStatus === 503 ? 'DOWN' : 'UP',
+        finance: finStatus === 503 ? 'DOWN' : 'UP',
+      });
+
+      setCacheEntry(normalized, {
+        student: nextStudent,
+        tuition: nextTuition,
+        academicError: acadError,
+        academicStatus: acadStatus,
+        financeError: finError,
+        financeStatus: finStatus,
+        cachedAt: Date.now(),
+      });
+    },
+    [
+      addRecentSearch,
+      getValidCache,
+      setCacheEntry,
+      setSelectedStudentId,
+      setServicesHealth,
+    ],
+  );
+
+  useEffect(() => {
+    if (studentId) {
+      void fetchBoth(studentId, false);
+    }
+  }, [studentId, fetchBoth]);
+
+  const refresh = useCallback(() => {
+    if (studentId) {
+      invalidateStudent(studentId);
+      void fetchBoth(studentId, true);
+    }
+  }, [studentId, invalidateStudent, fetchBoth]);
+
+  const payTuitionItem = useCallback(
+    async (feeId: string, amount: number) => {
+      if (!studentId) return;
+      const updated = await portalApi.payTuition(studentId, feeId, amount);
+      invalidateStudent(studentId);
+      setFinance({
+        data: updated,
+        loading: false,
+        error: null,
+        httpStatus: 200,
+        fromCache: false,
+      });
+    },
+    [studentId, invalidateStudent],
+  );
+
+  return {
+    academic,
+    finance,
+    refresh,
+    payTuitionItem,
+  };
+}

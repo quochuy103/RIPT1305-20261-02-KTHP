@@ -1,0 +1,29 @@
+# Chủ đề 04: Tích hợp ứng dụng thông qua REST API và cổng thông tin Portal
+
+## Cấu trúc dự án
+
+- `academic-api/` — NestJS + TypeORM + SQLite (`academic.db`), Port **3001**
+- `finance-api/` — NestJS + TypeORM + SQLite (`finance.db`), Port **3002**
+- `portal-bff/` — NestJS API Gateway / BFF (không kết nối DB), Port **3000**
+- `portal-web/` — React 19 + Vite + TypeScript + Tailwind CSS v4 + shadcn/ui (CLI) + React Router + React Hook Form + Zod + Zustand, Port **5173**
+- `postman/Topic04_REST_API_Portal.postman_collection.json` — Postman Collection (dùng biến `{{baseUrl}}`)
+- `docs/` — Tài liệu lý thuyết (`theory-and-architecture.md`) và sơ đồ (`images/flow.drawio`)
+
+## Cách chạy nhanh
+
+```bash
+# 1. Cài đặt toàn bộ dependencies (nếu chưa cài)
+npm run install:all
+
+# 2. Chạy đồng thời cả 4 ứng dụng
+npm run dev
+```
+
+Truy cập Portal tại: `http://localhost:5173`
+
+## Kịch bản kiểm thử nhanh lỗi 1 API không phản hồi
+
+1. Chạy riêng `academic-api` (`npm run dev:academic`), `portal-bff` (`npm run dev:bff`), `portal-web` (`npm run dev:web`) và **tắt `finance-api`**.
+2. Tra cứu `SV001` trên Portal hoặc gọi `GET http://localhost:3000/api/finance/tuitions/SV001` trên Postman:
+   - `Academic API` vẫn trả `200 OK` (Card Hồ sơ sinh viên hiển thị bình thường).
+   - `Portal BFF` trả `503 Service Unavailable` cho route Finance (Card Học phí hiển thị thông báo tạm ngưng).

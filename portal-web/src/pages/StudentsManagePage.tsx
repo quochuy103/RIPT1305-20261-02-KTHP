@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Plus, RefreshCw } from 'lucide-react';
+import { AlertCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -80,22 +80,36 @@ export function StudentsManagePage() {
             </CardDescription>
           </div>
           <Button
+            type="button"
             variant="outline"
             size="sm"
+            disabled={loading}
             className="gap-1.5"
             onClick={() => void refresh()}
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="mb-4">
+          <div className="relative mb-4">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
+              className="pr-9 pl-9"
               placeholder="Lọc nhanh theo ngành học (VD: Kỹ thuật phần mềm)..."
               value={majorFilter}
               onChange={(e) => setMajorFilter(e.target.value)}
             />
+            {majorFilter && (
+              <button
+                type="button"
+                onClick={() => setMajorFilter('')}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                title="Xóa bộ lọc"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {error && (
@@ -107,7 +121,12 @@ export function StudentsManagePage() {
           )}
 
           {loading ? (
-            <p className="py-6 text-sm text-slate-500">Đang tải...</p>
+            <div className="animate-pulse space-y-2 py-2">
+              <div className="h-10 rounded-lg bg-slate-100" />
+              <div className="h-12 rounded-lg bg-slate-100" />
+              <div className="h-12 rounded-lg bg-slate-100" />
+              <div className="h-12 rounded-lg bg-slate-100" />
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -120,35 +139,46 @@ export function StudentsManagePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {students.map((sv) => (
-                  <TableRow key={sv.studentId}>
-                    <TableCell className="font-semibold">
-                      {sv.studentId}
-                    </TableCell>
-                    <TableCell>
-                      <div>{sv.fullName}</div>
-                      <div className="text-xs text-slate-500">{sv.email}</div>
-                    </TableCell>
-                    <TableCell>
-                      <div>{sv.major}</div>
-                      <Badge variant="outline" className="mt-1 text-xs">
-                        {sv.cohort}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>{sv.gpa.toFixed(2)}</TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        to={`/students/${sv.studentId}`}
-                        className={buttonVariants({
-                          size: 'sm',
-                          variant: 'secondary',
-                        })}
-                      >
-                        Xem Portal
-                      </Link>
+                {students.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      className="py-8 text-center text-sm text-slate-500"
+                    >
+                      Không tìm thấy sinh viên phù hợp.
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  students.map((sv) => (
+                    <TableRow key={sv.studentId}>
+                      <TableCell className="font-semibold">
+                        {sv.studentId}
+                      </TableCell>
+                      <TableCell>
+                        <div>{sv.fullName}</div>
+                        <div className="text-xs text-slate-500">{sv.email}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div>{sv.major}</div>
+                        <Badge variant="outline" className="mt-1 text-xs">
+                          {sv.cohort}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{sv.gpa.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">
+                        <Link
+                          to={`/students/${sv.studentId}`}
+                          className={buttonVariants({
+                            size: 'sm',
+                            variant: 'secondary',
+                          })}
+                        >
+                          Xem Portal
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           )}

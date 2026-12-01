@@ -1,4 +1,12 @@
-import { AlertCircle, BookOpen, CheckCircle2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  GraduationCap,
+  Hash,
+  Layers,
+} from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -17,31 +25,48 @@ const statusLabelMap = {
   GRADUATED: { text: 'Đã tốt nghiệp', variant: 'outline' as const },
 };
 
+function getInitials(fullName: string) {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length === 0) return 'SV';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function StudentAcademicCard({
   state,
 }: {
   state: SliceResult<Student>;
 }) {
   return (
-    <Card className="h-full">
-      <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-3">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <BookOpen className="h-5 w-5 text-blue-600" />
-            Hồ sơ sinh viên
-          </CardTitle>
-          <CardDescription>
-            Thông tin hồ sơ và kết quả học tập
-          </CardDescription>
-        </div>
+    <Card className="flex h-full flex-col shadow-xs">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <BookOpen className="h-4 w-4" />
+          </div>
+          Hồ sơ sinh viên
+        </CardTitle>
+        <CardDescription>Thông tin hồ sơ và kết quả học tập</CardDescription>
       </CardHeader>
 
       <Separator />
 
-      <CardContent className="pt-4">
+      <CardContent className="flex-1 pt-5">
         {state.loading && (
-          <div className="space-y-3 py-6 text-sm text-slate-500">
-            Đang tải thông tin sinh viên...
+          <div className="animate-pulse space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-12 rounded-full bg-slate-200" />
+              <div className="space-y-2">
+                <div className="h-4 w-40 rounded bg-slate-200" />
+                <div className="h-3 w-52 rounded bg-slate-100" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-16 rounded-lg bg-slate-100" />
+              <div className="h-16 rounded-lg bg-slate-100" />
+              <div className="h-16 rounded-lg bg-slate-100" />
+              <div className="h-16 rounded-lg bg-slate-100" />
+            </div>
           </div>
         )}
 
@@ -60,19 +85,25 @@ export function StudentAcademicCard({
         )}
 
         {!state.loading && !state.error && !state.data && (
-          <p className="py-6 text-sm text-slate-500">
-            Nhập mã sinh viên để xem thông tin học vụ.
-          </p>
+          <div className="flex flex-col items-center justify-center py-10 text-center text-sm text-slate-500">
+            <GraduationCap className="mb-2 h-8 w-8 text-slate-300" />
+            Nhập mã sinh viên ở trên để xem thông tin học vụ.
+          </div>
         )}
 
         {!state.loading && state.data && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xl font-semibold text-slate-900">
-                  {state.data.fullName}
-                </p>
-                <p className="text-sm text-slate-500">{state.data.email}</p>
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
+                  {getInitials(state.data.fullName)}
+                </div>
+                <div>
+                  <p className="text-lg font-semibold leading-tight text-slate-900">
+                    {state.data.fullName}
+                  </p>
+                  <p className="text-sm text-slate-500">{state.data.email}</p>
+                </div>
               </div>
               <Badge variant={statusLabelMap[state.data.academicStatus].variant}>
                 <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -80,22 +111,48 @@ export function StudentAcademicCard({
               </Badge>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-              <div>
-                <p className="text-xs text-slate-500">Mã sinh viên</p>
-                <p className="font-semibold">{state.data.studentId}</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Hash className="h-3.5 w-3.5" />
+                  Mã sinh viên
+                </div>
+                <p className="mt-1 text-base font-semibold text-slate-900">
+                  {state.data.studentId}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Khóa học</p>
-                <p className="font-semibold">{state.data.cohort}</p>
+
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Layers className="h-3.5 w-3.5" />
+                  Khóa học
+                </div>
+                <p className="mt-1 text-base font-semibold text-slate-900">
+                  {state.data.cohort}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">Chuyên ngành</p>
-                <p className="font-semibold">{state.data.major}</p>
+
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  Chuyên ngành
+                </div>
+                <p className="mt-1 text-base font-semibold text-slate-900">
+                  {state.data.major}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-slate-500">GPA tích lũy</p>
-                <p className="font-semibold">{state.data.gpa.toFixed(2)} / 4.00</p>
+
+              <div className="rounded-xl border bg-slate-50/70 p-3.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <Award className="h-3.5 w-3.5" />
+                  GPA tích lũy
+                </div>
+                <p className="mt-1 text-base font-semibold text-blue-700">
+                  {state.data.gpa.toFixed(2)}{' '}
+                  <span className="text-xs font-normal text-slate-400">
+                    / 4.00
+                  </span>
+                </p>
               </div>
             </div>
           </div>

@@ -2,6 +2,12 @@
   "name": "topic04-rest-api-portal",
   "version": "1.0.0",
   "private": true,
+  "workspaces": [
+    "academic-api",
+    "finance-api",
+    "portal-bff",
+    "portal-web"
+  ],
   "description": "Chủ đề 04: Tích hợp ứng dụng thông qua REST API và cổng thông tin Portal",
   "scripts": {
     "install:all": "npm install --prefix academic-api && npm install --prefix finance-api && npm install --prefix portal-bff && npm install --prefix portal-web",
@@ -13,6 +19,8 @@
     "build:all": "npm --prefix academic-api run build && npm --prefix finance-api run build && npm --prefix portal-bff run build && npm --prefix portal-web run build"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
-  }
+    "concurrently": "^9.1.2",
+    "nx": "24.1.0"
+  },
+  "nx": {}
 }

@@ -34,3 +34,9 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+
+
+.nx/cache
+.nx/workspace-data
+.nx/migrate-runs

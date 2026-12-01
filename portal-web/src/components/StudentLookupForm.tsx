@@ -96,7 +96,7 @@ export function StudentLookupForm({
             </p>
           )}
         </div>
-        <Button type="submit" className="gap-2 sm:w-auto">
+        <Button type="submit" className="w-full gap-2 sm:w-auto">
           <Search className="h-4 w-4" />
           Tra cứu
         </Button>

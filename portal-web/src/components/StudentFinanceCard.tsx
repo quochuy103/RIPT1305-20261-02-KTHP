@@ -185,7 +185,59 @@ export function StudentFinanceCard({
               </Alert>
             )}
 
-            <div className="overflow-x-auto rounded-xl border">
+            {/* Mobile card list */}
+            <div className="space-y-3 sm:hidden">
+              {state.data.items.map((item) => (
+                <div
+                  key={item.feeId}
+                  className="space-y-2.5 rounded-xl border bg-white p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium text-slate-900">{item.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {item.semester} · Hạn: {item.dueDate}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={tuitionBadgeMap[item.status].variant}
+                      className="shrink-0"
+                    >
+                      {tuitionBadgeMap[item.status].text}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-t pt-2.5">
+                    <div>
+                      <p className="text-xs text-slate-500">Còn nợ</p>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {formatVnd(item.remainingAmount)}
+                      </p>
+                    </div>
+                    {item.remainingAmount > 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={payingId === item.feeId}
+                        onClick={() =>
+                          void handlePay(item.feeId, item.remainingAmount)
+                        }
+                      >
+                        {payingId === item.feeId ? 'Đang xử lý...' : 'Đóng đủ'}
+                      </Button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Hoàn tất
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto rounded-xl border sm:block">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-slate-50/70">

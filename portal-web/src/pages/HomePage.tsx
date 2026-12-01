@@ -1,10 +1,9 @@
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { StudentAcademicCard } from '@/components/StudentAcademicCard';
 import { StudentFinanceCard } from '@/components/StudentFinanceCard';
 import { StudentLookupForm } from '@/components/StudentLookupForm';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
@@ -31,34 +30,26 @@ export function HomePage() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="shadow-xs">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-xl">
+            <CardTitle className="text-lg sm:text-xl">
               Cổng thông tin tra cứu tổng hợp sinh viên
             </CardTitle>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isRefreshing}
-              className="gap-1.5"
-              onClick={() => void refresh()}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-              />
-              Làm mới
-            </Button>
-            <Link
-              to={`/students/${activeId}`}
-              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-            >
-              Mở trang chi tiết
-            </Link>
-          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isRefreshing}
+            className="w-full gap-1.5 sm:w-auto"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+            />
+            Làm mới
+          </Button>
         </CardHeader>
         <CardContent>
           <StudentLookupForm

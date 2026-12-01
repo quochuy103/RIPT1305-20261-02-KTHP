@@ -1,17 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Search } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
   STUDENT_ID_REGEX,
   studentLookupSchema,
   type StudentLookupFormValues,
 } from '@/lib/schemas';
-import { useDebounce } from '@/hooks/useDebounce';
 import { usePortalStore } from '@/stores/usePortalStore';
 
 interface StudentLookupFormProps {
@@ -24,43 +24,57 @@ export function StudentLookupForm({
   onSubmitStudentId,
 }: StudentLookupFormProps) {
   const recentSearches = usePortalStore((s) => s.recentSearches);
+  const onSubmitRef = useRef(onSubmitStudentId);
+  onSubmitRef.current = onSubmitStudentId;
+
+  const normalizedInitial = initialStudentId.trim().toUpperCase();
+  const lastSubmittedRef = useRef(normalizedInitial);
 
   const {
     register,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<StudentLookupFormValues>({
     resolver: zodResolver(studentLookupSchema),
-    defaultValues: { studentId: initialStudentId },
+    defaultValues: { studentId: normalizedInitial },
   });
 
   const watchedStudentId = watch('studentId');
   const debouncedStudentId = useDebounce(watchedStudentId, 450);
 
   useEffect(() => {
-    setValue('studentId', initialStudentId);
-  }, [initialStudentId, setValue]);
+    lastSubmittedRef.current = normalizedInitial;
+    setValue('studentId', normalizedInitial, { shouldDirty: false });
+  }, [normalizedInitial, setValue]);
 
   useEffect(() => {
+    if (!isDirty) return;
     const normalized = (debouncedStudentId || '').trim().toUpperCase();
     if (
       normalized &&
-      normalized !== initialStudentId.trim().toUpperCase() &&
+      normalized !== lastSubmittedRef.current &&
       STUDENT_ID_REGEX.test(normalized)
     ) {
-      onSubmitStudentId(normalized);
+      lastSubmittedRef.current = normalized;
+      onSubmitRef.current(normalized);
     }
-  }, [debouncedStudentId, initialStudentId, onSubmitStudentId]);
+  }, [debouncedStudentId, isDirty]);
 
   const onSubmit = (values: StudentLookupFormValues) => {
-    onSubmitStudentId(values.studentId);
+    lastSubmittedRef.current = values.studentId;
+    onSubmitRef.current(values.studentId);
   };
 
   const handleQuickPick = (id: string) => {
-    setValue('studentId', id, { shouldValidate: true });
-    onSubmitStudentId(id);
+    const normalized = id.trim().toUpperCase();
+    lastSubmittedRef.current = normalized;
+    setValue('studentId', normalized, {
+      shouldValidate: true,
+      shouldDirty: false,
+    });
+    onSubmitRef.current(normalized);
   };
 
   return (

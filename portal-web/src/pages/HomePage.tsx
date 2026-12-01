@@ -17,8 +17,17 @@ import { usePortalStore } from '@/stores/usePortalStore';
 export function HomePage() {
   const storedId = usePortalStore((s) => s.selectedStudentId);
   const [activeId, setActiveId] = useState(storedId || 'SV001');
-  const { academic, finance, refresh, payTuitionItem } =
+  const { academic, finance, isRefreshing, refresh, payTuitionItem } =
     useStudentPortal(activeId);
+
+  const handleLookup = (id: string) => {
+    const normalized = id.trim().toUpperCase();
+    if (normalized === activeId) {
+      void refresh();
+    } else {
+      setActiveId(normalized);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -31,12 +40,16 @@ export function HomePage() {
           </div>
           <div className="flex items-center gap-2">
             <Button
+              type="button"
               variant="outline"
               size="sm"
+              disabled={isRefreshing}
               className="gap-1.5"
-              onClick={refresh}
+              onClick={() => void refresh()}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
               Làm mới
             </Button>
             <Link
@@ -50,7 +63,7 @@ export function HomePage() {
         <CardContent>
           <StudentLookupForm
             initialStudentId={activeId}
-            onSubmitStudentId={(id) => setActiveId(id)}
+            onSubmitStudentId={handleLookup}
           />
         </CardContent>
       </Card>

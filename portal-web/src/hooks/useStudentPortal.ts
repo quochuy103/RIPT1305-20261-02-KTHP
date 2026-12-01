@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClientError, portalApi } from '@/lib/api';
 import { usePortalStore } from '@/stores/usePortalStore';
 import type { SliceResult, Student, TuitionResponse } from '@/types/portal';
@@ -14,6 +14,7 @@ const initialSlice = <T>(): SliceResult<T> => ({
 export function useStudentPortal(studentId?: string) {
   const [academic, setAcademic] = useState<SliceResult<Student>>(initialSlice);
   const [finance, setFinance] = useState<SliceResult<TuitionResponse>>(initialSlice);
+  const requestSeqRef = useRef(0);
 
   const getValidCache = usePortalStore((s) => s.getValidCache);
   const setCacheEntry = usePortalStore((s) => s.setCacheEntry);
@@ -26,6 +27,8 @@ export function useStudentPortal(studentId?: string) {
     async (targetId: string, forceRefresh = false) => {
       const normalized = targetId.trim().toUpperCase();
       if (!normalized) return;
+
+      const reqId = ++requestSeqRef.current;
 
       setSelectedStudentId(normalized);
       addRecentSearch(normalized);
@@ -71,6 +74,10 @@ export function useStudentPortal(studentId?: string) {
         portalApi.getTuitionsByStudentId(normalized),
       ]);
 
+      if (reqId !== requestSeqRef.current) {
+        return;
+      }
+
       let nextStudent: Student | null = null;
       let acadError: string | null = null;
       let acadStatus: number | null = 200;
@@ -81,9 +88,11 @@ export function useStudentPortal(studentId?: string) {
         const err = acadRes.reason;
         acadStatus = err instanceof ApiClientError ? err.status : 500;
         acadError =
-          err instanceof Error
-            ? err.message
-            : 'Lỗi không xác định từ Academic API';
+          acadStatus === 503
+            ? 'Hệ thống đào tạo tạm thời gián đoạn. Vui lòng thử lại sau.'
+            : err instanceof Error
+              ? err.message
+              : 'Không thể tải thông tin sinh viên.';
       }
 
       let nextTuition: TuitionResponse | null = null;
@@ -97,10 +106,10 @@ export function useStudentPortal(studentId?: string) {
         finStatus = err instanceof ApiClientError ? err.status : 500;
         finError =
           finStatus === 503
-            ? 'Dữ liệu học phí tạm thời không khả dụng (Finance API không phản hồi).'
+            ? 'Dữ liệu học phí tạm thời không khả dụng. Vui lòng thử lại sau.'
             : err instanceof Error
               ? err.message
-              : 'Lỗi không xác định từ Finance API';
+              : 'Không thể tải thông tin học phí.';
       }
 
       setAcademic({
@@ -149,18 +158,19 @@ export function useStudentPortal(studentId?: string) {
     }
   }, [studentId, fetchBoth]);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     if (studentId) {
       invalidateStudent(studentId);
-      void fetchBoth(studentId, true);
+      await fetchBoth(studentId, true);
     }
   }, [studentId, invalidateStudent, fetchBoth]);
 
   const payTuitionItem = useCallback(
     async (feeId: string, amount: number) => {
       if (!studentId) return;
-      const updated = await portalApi.payTuition(studentId, feeId, amount);
-      invalidateStudent(studentId);
+      const normalized = studentId.trim().toUpperCase();
+      const updated = await portalApi.payTuition(normalized, feeId, amount);
+      invalidateStudent(normalized);
       setFinance({
         data: updated,
         loading: false,
@@ -168,13 +178,23 @@ export function useStudentPortal(studentId?: string) {
         httpStatus: 200,
         fromCache: false,
       });
+      setCacheEntry(normalized, {
+        student: academic.data,
+        tuition: updated,
+        academicError: academic.error,
+        academicStatus: academic.httpStatus,
+        financeError: null,
+        financeStatus: 200,
+        cachedAt: Date.now(),
+      });
     },
-    [studentId, invalidateStudent],
+    [studentId, invalidateStudent, setCacheEntry, academic],
   );
 
   return {
     academic,
     finance,
+    isRefreshing: academic.loading || finance.loading,
     refresh,
     payTuitionItem,
   };

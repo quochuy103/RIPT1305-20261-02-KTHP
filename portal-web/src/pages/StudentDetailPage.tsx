@@ -9,9 +9,19 @@ import { useStudentPortal } from '@/hooks/useStudentPortal';
 
 export function StudentDetailPage() {
   const { studentId = 'SV001' } = useParams();
+  const normalizedParam = studentId.trim().toUpperCase();
   const navigate = useNavigate();
-  const { academic, finance, refresh, payTuitionItem } =
-    useStudentPortal(studentId);
+  const { academic, finance, isRefreshing, refresh, payTuitionItem } =
+    useStudentPortal(normalizedParam);
+
+  const handleLookup = (id: string) => {
+    const normalized = id.trim().toUpperCase();
+    if (normalized === normalizedParam) {
+      void refresh();
+    } else {
+      navigate(`/students/${normalized}`);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -29,12 +39,16 @@ export function StudentDetailPage() {
         </Link>
 
         <Button
+          type="button"
           variant="outline"
           size="sm"
+          disabled={isRefreshing}
           className="gap-1.5"
-          onClick={refresh}
+          onClick={() => void refresh()}
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+          />
           Tải lại dữ liệu
         </Button>
       </div>
@@ -42,13 +56,13 @@ export function StudentDetailPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">
-            Chi tiết tổng hợp sinh viên: {studentId.toUpperCase()}
+            Chi tiết tổng hợp sinh viên: {normalizedParam}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <StudentLookupForm
-            initialStudentId={studentId.toUpperCase()}
-            onSubmitStudentId={(id) => navigate(`/students/${id}`)}
+            initialStudentId={normalizedParam}
+            onSubmitStudentId={handleLookup}
           />
         </CardContent>
       </Card>

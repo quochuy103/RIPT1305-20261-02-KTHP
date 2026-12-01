@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  STUDENT_ID_REGEX,
   studentLookupSchema,
   type StudentLookupFormValues,
 } from '@/lib/schemas';
+import { useDebounce } from '@/hooks/useDebounce';
 import { usePortalStore } from '@/stores/usePortalStore';
 
 interface StudentLookupFormProps {
@@ -27,15 +29,30 @@ export function StudentLookupForm({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<StudentLookupFormValues>({
     resolver: zodResolver(studentLookupSchema),
     defaultValues: { studentId: initialStudentId },
   });
 
+  const watchedStudentId = watch('studentId');
+  const debouncedStudentId = useDebounce(watchedStudentId, 450);
+
   useEffect(() => {
     setValue('studentId', initialStudentId);
   }, [initialStudentId, setValue]);
+
+  useEffect(() => {
+    const normalized = (debouncedStudentId || '').trim().toUpperCase();
+    if (
+      normalized &&
+      normalized !== initialStudentId.trim().toUpperCase() &&
+      STUDENT_ID_REGEX.test(normalized)
+    ) {
+      onSubmitStudentId(normalized);
+    }
+  }, [debouncedStudentId, initialStudentId, onSubmitStudentId]);
 
   const onSubmit = (values: StudentLookupFormValues) => {
     onSubmitStudentId(values.studentId);

@@ -24,14 +24,17 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useStudentsList } from '@/hooks/useStudentsList';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
   createStudentSchema,
   type CreateStudentFormValues,
 } from '@/lib/schemas';
 
 export function StudentsManagePage() {
+  const [majorFilter, setMajorFilter] = useState('');
+  const debouncedMajor = useDebounce(majorFilter, 350);
   const { students, loading, error, refresh, createStudent } =
-    useStudentsList();
+    useStudentsList(debouncedMajor);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
@@ -87,6 +90,14 @@ export function StudentsManagePage() {
           </Button>
         </CardHeader>
         <CardContent>
+          <div className="mb-4">
+            <Input
+              placeholder="Lọc nhanh theo ngành học (debounce 350ms, VD: Kỹ thuật phần mềm)..."
+              value={majorFilter}
+              onChange={(e) => setMajorFilter(e.target.value)}
+            />
+          </div>
+
           {error && (
             <Alert variant="destructive" className="mb-4">
               <AlertCircle className="h-4 w-4" />

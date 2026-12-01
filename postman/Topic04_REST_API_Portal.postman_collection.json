@@ -27,18 +27,6 @@
       "name": "1. Thành công (200 OK / 201 Created)",
       "item": [
         {
-          "name": "GET Health Check (Portal BFF & Upstream Services)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "health"]
-            }
-          }
-        },
-        {
           "name": "GET Danh sách sinh viên (qua BFF)",
           "request": {
             "method": "GET",

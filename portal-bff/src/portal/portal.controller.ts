@@ -14,11 +14,6 @@ import { PortalService } from './portal.service';
 export class PortalController {
   constructor(private readonly portalService: PortalService) {}
 
-  @Get('health')
-  getHealth() {
-    return this.portalService.checkServicesHealth();
-  }
-
   @Get('academic/students')
   async getStudents(@Query('major') major?: string) {
     const qs = major ? `?major=${encodeURIComponent(major)}` : '';

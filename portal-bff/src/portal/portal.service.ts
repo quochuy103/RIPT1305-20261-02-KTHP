@@ -77,31 +77,4 @@ export class PortalService {
       });
     }
   }
-
-  async checkServicesHealth() {
-    const checkOne = async (
-      name: string,
-      url: string,
-    ): Promise<'UP' | 'DOWN'> => {
-      try {
-        const res = await fetch(`${url}/health`, {
-          signal: AbortSignal.timeout(1500),
-        });
-        return res.ok ? 'UP' : 'DOWN';
-      } catch {
-        return 'DOWN';
-      }
-    };
-
-    const [academic, finance] = await Promise.all([
-      checkOne('academic-api', this.academicBaseUrl),
-      checkOne('finance-api', this.financeBaseUrl),
-    ]);
-
-    return {
-      gateway: 'UP',
-      services: { academic, finance },
-      timestamp: new Date().toISOString(),
-    };
-  }
 }

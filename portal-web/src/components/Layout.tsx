@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BookMarked,
   CreditCard,
   Globe,
   KeyRound,
@@ -17,6 +18,7 @@ import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { Button } from '@/components/ui/button';
 import { setAppLanguage } from '@/i18n';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { usePortalStore } from '@/stores/usePortalStore';
 
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/);
@@ -41,33 +43,67 @@ export function Layout() {
   };
 
   const isStaff = user?.role === 'STAFF';
+  const studentAvatarUrl = usePortalStore((s) =>
+    user?.studentId
+      ? (s.studentCache[user.studentId]?.student?.avatarUrl ?? null)
+      : null,
+  );
+  const activeStudentTab =
+    new URLSearchParams(location.search).get('tab') || 'overview';
 
-  const navItems = [
-    {
-      to: '/',
-      label: isStaff ? t('nav.lookupAndTraining') : t('nav.overview'),
-      icon: LayoutDashboard,
-    },
-    ...(isStaff
-      ? [
-          {
-            to: '/students',
-            label: t('nav.studentsList'),
-            icon: Users,
-          },
-          {
-            to: '/finance-manage',
-            label: t('nav.financeAndDebt'),
-            icon: CreditCard,
-          },
-          {
-            to: '/invoices',
-            label: t('nav.paymentHistoryAndInvoices'),
-            icon: ReceiptText,
-          },
-        ]
-      : []),
-  ];
+  const navItems = isStaff
+    ? [
+        {
+          to: '/',
+          label: t('nav.lookupAndTraining'),
+          icon: LayoutDashboard,
+          tab: 'overview',
+        },
+        {
+          to: '/students',
+          label: t('nav.studentsList'),
+          icon: Users,
+          tab: '',
+        },
+        {
+          to: '/finance-manage',
+          label: t('nav.financeAndDebt'),
+          icon: CreditCard,
+          tab: '',
+        },
+        {
+          to: '/invoices',
+          label: t('nav.paymentHistoryAndInvoices'),
+          icon: ReceiptText,
+          tab: '',
+        },
+      ]
+    : [
+        {
+          to: '/',
+          label: t('studentPortal.tabOverview'),
+          icon: LayoutDashboard,
+          tab: 'overview',
+        },
+        {
+          to: '/?tab=learning',
+          label: t('studentPortal.tabLearning'),
+          icon: BookMarked,
+          tab: 'learning',
+        },
+        {
+          to: '/?tab=finance',
+          label: t('studentPortal.tabFinance'),
+          icon: CreditCard,
+          tab: 'finance',
+        },
+        {
+          to: '/?tab=history',
+          label: t('studentPortal.tabHistory'),
+          icon: ReceiptText,
+          tab: 'history',
+        },
+      ];
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between p-4">
@@ -93,7 +129,9 @@ export function Layout() {
           </p>
           <nav className="space-y-1">
             {navItems.map((item) => {
-              const active = location.pathname === item.to;
+              const active = isStaff
+                ? location.pathname === item.to
+                : location.pathname === '/' && activeStudentTab === item.tab;
               const Icon = item.icon;
               return (
                 <Link
@@ -157,9 +195,17 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-xs font-bold text-white">
-              {getInitials(user.fullName)}
-            </div>
+            {studentAvatarUrl ? (
+              <img
+                src={studentAvatarUrl}
+                alt={user.fullName}
+                className="h-9 w-9 shrink-0 rounded-full border border-zinc-200 object-cover"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-xs font-bold text-white">
+                {getInitials(user.fullName)}
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-zinc-900">
                 {user.fullName}

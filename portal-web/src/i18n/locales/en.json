@@ -193,7 +193,15 @@
     "payNow": "Pay now",
     "creatingQr": "Creating QR...",
     "completed": "Completed",
-    "progress": "Completion progress"
+    "progress": "Completion progress",
+    "inProgressCount": "In-progress courses",
+    "coursesUnit": "{{count}} courses",
+    "debtReminder": "You have {{count}} unpaid tuition item(s) totaling {{amount}}.",
+    "goToPay": "Go to payment",
+    "recentActivity": "Recent Activity",
+    "recentActivityDesc": "Latest payment transaction and current courses",
+    "latestPayment": "Latest successful payment",
+    "noRecentActivity": "No recent activity."
   },
   "academicCard": {
     "title": "Student Profile",
@@ -201,7 +209,10 @@
     "err503": "Academic system temporarily unavailable",
     "err404": "Student not found",
     "errDefault": "Unable to load student information",
-    "empty": "Enter a student ID to view academic information."
+    "empty": "Enter a student ID to view academic information.",
+    "changeAvatar": "Change avatar",
+    "avatarUpdated": "Avatar updated.",
+    "avatarError": "Failed to update avatar."
   },
   "learningCard": {
     "title": "Learning Progress",

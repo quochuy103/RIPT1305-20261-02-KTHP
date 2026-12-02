@@ -425,9 +425,17 @@ export function HomePage() {
             ) : (
               <>
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500 text-base font-bold text-white shadow-xs">
-                    {getInitials(student.fullName)}
-                  </div>
+                  {student.avatarUrl ? (
+                    <img
+                      src={student.avatarUrl}
+                      alt={student.fullName}
+                      className="h-14 w-14 rounded-full border border-zinc-200 object-cover shadow-xs"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-500 text-base font-bold text-white shadow-xs">
+                      {getInitials(student.fullName)}
+                    </div>
+                  )}
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${academicStatusMap[student.academicStatus].className}`}
                   >

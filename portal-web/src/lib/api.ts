@@ -145,6 +145,15 @@ export const portalApi = {
       },
     ),
 
+  updateStudentAvatar: (studentId: string, avatarUrl: string | null) =>
+    requestBff<Student>(
+      `/academic/students/${encodeURIComponent(studentId.trim().toUpperCase())}/avatar`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ avatarUrl }),
+      },
+    ),
+
   addLearningRecord: (
     studentId: string,
     payload: {

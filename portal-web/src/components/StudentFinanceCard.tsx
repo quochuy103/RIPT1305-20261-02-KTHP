@@ -10,11 +10,25 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type {
-  SemesterSummary,
   SliceResult,
   TuitionResponse,
+  TuitionStatus,
 } from '@/types/portal';
+
+function getSemesterOrder(semester: string): number {
+  const match = semester.match(/HK(\d+)\s+(\d{4})/i);
+  if (!match) return Number.MAX_SAFE_INTEGER;
+  return Number(match[2]) * 10 + Number(match[1]);
+}
 
 const formatVnd = (value: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
@@ -49,15 +63,24 @@ export function StudentFinanceCard({
   const [creatingQrId, setCreatingQrId] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | TuitionStatus>(
+    'ALL',
+  );
 
   const semesters = useMemo(() => {
     if (!state.data) return [];
-    if (state.data.semesters && state.data.semesters.length > 0) {
-      return state.data.semesters;
-    }
-    return Array.from(
-      new Set(state.data.items.map((item) => item.semester).filter(Boolean)),
-    ).sort();
+    const raw =
+      state.data.semesters && state.data.semesters.length > 0
+        ? [...state.data.semesters]
+        : Array.from(
+            new Set(
+              state.data.items.map((item) => item.semester).filter(Boolean),
+            ),
+          );
+    return raw.sort((a, b) => {
+      const diff = getSemesterOrder(a) - getSemesterOrder(b);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    });
   }, [state.data]);
 
   const activeSemester =
@@ -65,29 +88,16 @@ export function StudentFinanceCard({
       ? selectedSemester
       : 'ALL';
 
-  const displayedItems = useMemo(() => {
+  const semesterFilteredItems = useMemo(() => {
     if (!state.data) return [];
     if (activeSemester === 'ALL') return state.data.items;
     return state.data.items.filter((item) => item.semester === activeSemester);
   }, [state.data, activeSemester]);
 
-  const semesterSummaries: SemesterSummary[] = useMemo(() => {
-    if (!state.data) return [];
-    if (state.data.semesterSummaries && state.data.semesterSummaries.length > 0) {
-      return state.data.semesterSummaries;
-    }
-    return semesters.map((sem) => {
-      const semRows = state.data!.items.filter((r) => r.semester === sem);
-      return {
-        semester: sem,
-        totalAmount: semRows.reduce((s, r) => s + r.amount, 0),
-        paidAmount: semRows.reduce((s, r) => s + r.paidAmount, 0),
-        remainingDebt: semRows.reduce((s, r) => s + r.remainingAmount, 0),
-        itemsCount: semRows.length,
-        paidCount: semRows.filter((r) => r.status === 'PAID').length,
-      };
-    });
-  }, [state.data, semesters]);
+  const displayedItems = useMemo(() => {
+    if (statusFilter === 'ALL') return semesterFilteredItems;
+    return semesterFilteredItems.filter((item) => item.status === statusFilter);
+  }, [semesterFilteredItems, statusFilter]);
 
   const displayedSummary = useMemo(() => {
     if (!state.data) {
@@ -97,14 +107,17 @@ export function StudentFinanceCard({
       return state.data.summary;
     }
     return {
-      totalAmount: displayedItems.reduce((s, item) => s + item.amount, 0),
-      paidAmount: displayedItems.reduce((s, item) => s + item.paidAmount, 0),
-      remainingDebt: displayedItems.reduce(
+      totalAmount: semesterFilteredItems.reduce((s, item) => s + item.amount, 0),
+      paidAmount: semesterFilteredItems.reduce(
+        (s, item) => s + item.paidAmount,
+        0,
+      ),
+      remainingDebt: semesterFilteredItems.reduce(
         (s, item) => s + item.remainingAmount,
         0,
       ),
     };
-  }, [state.data, activeSemester, displayedItems]);
+  }, [state.data, activeSemester, semesterFilteredItems]);
 
   const handlePay = async (feeId: string) => {
     if (!onStartPayment) return;
@@ -184,29 +197,6 @@ export function StudentFinanceCard({
 
         {!state.loading && state.data && (
           <div className="space-y-4">
-            {semesters.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/70 bg-zinc-50/50 px-3 py-2">
-                <span className="text-xs font-medium text-zinc-600">
-                  {t('financeCard.filterLabel')}
-                </span>
-                <select
-                  aria-label={t('fields.semester')}
-                  value={activeSemester}
-                  onChange={(e) => setSelectedSemester(e.target.value)}
-                  className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 outline-none focus:border-indigo-500"
-                >
-                  <option value="ALL">
-                    {t('common.allSemesters')} ({semesters.length})
-                  </option>
-                  {semesters.map((sem) => (
-                    <option key={sem} value={sem}>
-                      {sem}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/60 p-3">
                 <p className="text-xs text-zinc-500">{t('fields.totalMustPay')}</p>
@@ -248,43 +238,6 @@ export function StudentFinanceCard({
               </div>
             </div>
 
-            {semesterSummaries.length > 1 && activeSemester === 'ALL' && (
-              <div className="space-y-1.5 rounded-xl border border-zinc-200/70 bg-zinc-50/40 p-3">
-                <p className="text-xs font-semibold text-zinc-700">
-                  {t('financeCard.semesterSummaryTitle')}
-                </p>
-                <div className="space-y-1.5">
-                  {semesterSummaries.map((s) => (
-                    <button
-                      key={s.semester}
-                      type="button"
-                      onClick={() => setSelectedSemester(s.semester)}
-                      className="flex w-full items-center justify-between rounded-lg bg-white px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-indigo-50/60"
-                    >
-                      <span className="font-medium text-zinc-800">
-                        {s.semester}{' '}
-                        {t('financeCard.itemsRatio', {
-                          paid: s.paidCount,
-                          total: s.itemsCount,
-                        })}
-                      </span>
-                      <span
-                        className={`font-semibold tabular-nums ${
-                          s.remainingDebt > 0
-                            ? 'text-rose-600'
-                            : 'text-emerald-600'
-                        }`}
-                      >
-                        {s.remainingDebt > 0
-                          ? `${t('fields.remainingDebt')} ${formatVnd(s.remainingDebt)}`
-                          : t('studentPortal.completed')}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-500">
                 <span>{t('studentPortal.progress')}</span>
@@ -307,71 +260,206 @@ export function StudentFinanceCard({
               </Alert>
             )}
 
-            <div className="space-y-2.5">
-              {displayedItems.map((item) => (
-                <div
-                  key={item.feeId}
-                  className="space-y-2 rounded-xl border border-zinc-200/70 bg-white p-3 transition-colors hover:border-zinc-300"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-zinc-900">
-                        {item.title}
-                      </p>
-                      <p className="mt-0.5 text-xs text-zinc-500">
-                        {item.semester} · {t('financeCard.duePrefix')}: {item.dueDate}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
-                    >
-                      {t(`status.${item.status}`)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-2.5">
-                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                      <div>
-                        <span className="text-xs text-zinc-500">
-                          {t('fields.remainingDebt')}:{' '}
-                        </span>
-                        <span
-                          className={`text-sm font-bold tabular-nums ${
-                            item.remainingAmount > 0
-                              ? 'text-rose-600'
-                              : 'text-emerald-700'
-                          }`}
-                        >
-                          {formatVnd(item.remainingAmount)}
-                        </span>
-                      </div>
-                      <span className="text-xs tabular-nums text-zinc-400">
-                        {t('financeCard.totalPrefix')}: {formatVnd(item.amount)}
-                      </span>
-                    </div>
-
-                    {allowPayment && item.remainingAmount > 0 && onStartPayment ? (
-                      <Button
+            {/* Full-width Filter Bar + Table */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {(['ALL', 'UNPAID', 'PAID'] as const).map((st) => {
+                    const active = statusFilter === st;
+                    return (
+                      <button
+                        key={st}
                         type="button"
-                        size="sm"
-                        className="gap-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
-                        disabled={creatingQrId === item.feeId}
-                        onClick={() => void handlePay(item.feeId)}
+                        onClick={() => setStatusFilter(st)}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-zinc-900 text-white'
+                            : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                        }`}
                       >
-                        <QrCode className="h-3.5 w-3.5" />
-                        {creatingQrId === item.feeId
-                          ? t('studentPortal.creatingQr')
-                          : t('studentPortal.payNow')}
-                      </Button>
-                    ) : item.remainingAmount === 0 ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {t('studentPortal.completed')}
-                      </span>
-                    ) : null}
-                  </div>
+                        {st === 'ALL' ? t('common.all') : t(`status.${st}`)}
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
+
+                {semesters.length > 0 && (
+                  <select
+                    aria-label={t('fields.semester')}
+                    value={activeSemester}
+                    onChange={(e) => setSelectedSemester(e.target.value)}
+                    className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+                  >
+                    <option value="ALL">
+                      {t('common.allSemesters')} ({semesters.length})
+                    </option>
+                    {semesters.map((sem) => (
+                      <option key={sem} value={sem}>
+                        {sem}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {displayedItems.length === 0 ? (
+                <p className="rounded-xl border border-zinc-200/70 py-8 text-center text-sm text-zinc-500">
+                  {t('finance.empty')}
+                </p>
+              ) : (
+                <>
+                  {/* Mobile cards */}
+                  <div className="space-y-2.5 sm:hidden">
+                    {displayedItems.map((item) => (
+                      <div
+                        key={item.feeId}
+                        className="space-y-2 rounded-xl border border-zinc-200/70 bg-white p-3.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-zinc-900">
+                              {item.title}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-zinc-500">
+                              {item.semester} · {t('financeCard.duePrefix')}:{' '}
+                              {item.dueDate}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium ${tuitionPillMap[item.status].className}`}
+                          >
+                            {t(`status.${item.status}`)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between border-t border-zinc-100 pt-2">
+                          <span
+                            className={`font-bold tabular-nums ${
+                              item.remainingAmount > 0
+                                ? 'text-rose-600'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatVnd(item.remainingAmount)}
+                          </span>
+                          {allowPayment &&
+                          item.remainingAmount > 0 &&
+                          onStartPayment ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="h-7 gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] text-white hover:bg-zinc-800"
+                              disabled={creatingQrId === item.feeId}
+                              onClick={() => void handlePay(item.feeId)}
+                            >
+                              <QrCode className="h-3 w-3" />
+                              {creatingQrId === item.feeId
+                                ? t('studentPortal.creatingQr')
+                                : t('studentPortal.payNow')}
+                            </Button>
+                          ) : item.remainingAmount === 0 ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
+                              <CheckCircle2 className="h-3 w-3" />
+                              {t('studentPortal.completed')}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop full-width table */}
+                  <div className="hidden overflow-x-auto rounded-xl border border-zinc-200/70 sm:block">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-zinc-50/70">
+                          <TableHead className="min-w-[220px]">
+                            {t('home.feeItemCol')}
+                          </TableHead>
+                          <TableHead className="w-32 text-center">
+                            {t('fields.dueDate')}
+                          </TableHead>
+                          <TableHead className="w-36 text-right">
+                            {t('fields.totalAmount')}
+                          </TableHead>
+                          <TableHead className="w-36 pr-4 text-right">
+                            {t('fields.remainingDebt')}
+                          </TableHead>
+                          <TableHead className="w-32 text-center">
+                            {t('fields.status')}
+                          </TableHead>
+                          <TableHead className="w-32 text-center">
+                            {t('common.actions')}
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {displayedItems.map((item) => (
+                          <TableRow
+                            key={item.feeId}
+                            className="text-xs hover:bg-zinc-50/50"
+                          >
+                            <TableCell>
+                              <div className="font-medium text-zinc-900">
+                                {item.title}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-zinc-500">
+                                {item.feeId} · {item.semester}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap tabular-nums text-zinc-500">
+                              {item.dueDate}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap tabular-nums text-zinc-600">
+                              {formatVnd(item.amount)}
+                            </TableCell>
+                            <TableCell
+                              className={`pr-4 text-right font-semibold whitespace-nowrap tabular-nums ${
+                                item.remainingAmount > 0
+                                  ? 'text-rose-600'
+                                  : 'text-emerald-700'
+                              }`}
+                            >
+                              {formatVnd(item.remainingAmount)}
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap">
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
+                              >
+                                {t(`status.${item.status}`)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap">
+                              {allowPayment &&
+                              item.remainingAmount > 0 &&
+                              onStartPayment ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7 gap-1 rounded-lg bg-zinc-900 px-2.5 text-[11px] text-white hover:bg-zinc-800"
+                                  disabled={creatingQrId === item.feeId}
+                                  onClick={() => void handlePay(item.feeId)}
+                                >
+                                  <QrCode className="h-3 w-3" />
+                                  {creatingQrId === item.feeId
+                                    ? t('studentPortal.creatingQr')
+                                    : t('studentPortal.payNow')}
+                                </Button>
+                              ) : item.remainingAmount === 0 ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  {t('studentPortal.completed')}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-400">—</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

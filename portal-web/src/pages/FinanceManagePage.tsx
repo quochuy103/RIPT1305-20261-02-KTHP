@@ -282,7 +282,6 @@ export function FinanceManagePage() {
   const statusTabs = [
     { id: 'ALL', label: t('common.all') },
     { id: 'UNPAID', label: t('status.UNPAID') },
-    { id: 'PARTIAL', label: t('status.PARTIAL') },
     { id: 'PAID', label: t('status.PAID') },
   ];
 

@@ -33,6 +33,7 @@ export interface Student {
   gpa: number;
   academicStatus: AcademicStatus;
   portalAccount?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface CourseRecord {

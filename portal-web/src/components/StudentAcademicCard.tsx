@@ -2,11 +2,13 @@ import {
   AlertCircle,
   Award,
   BookOpen,
+  Camera,
   CheckCircle2,
   GraduationCap,
   Hash,
   Layers,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -40,12 +42,59 @@ function getInitials(fullName: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function compressImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp ảnh không hợp lệ.'));
+      img.onload = () => {
+        const maxSide = 256;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Không thể xử lý ảnh.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function StudentAcademicCard({
   state,
+  onUploadAvatar,
 }: {
   state: SliceResult<Student>;
+  onUploadAvatar?: (avatarUrl: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onUploadAvatar) return;
+    setUploadingAvatar(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      await onUploadAvatar(dataUrl);
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   return (
     <Card className="flex flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <CardHeader className="pb-4">
@@ -108,8 +157,38 @@ export function StudentAcademicCard({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-zinc-50/50 p-3.5">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-sm font-bold text-white">
-                  {getInitials(state.data.fullName)}
+                <div className="relative shrink-0">
+                  {state.data.avatarUrl ? (
+                    <img
+                      src={state.data.avatarUrl}
+                      alt={state.data.fullName}
+                      className="h-12 w-12 rounded-full border border-zinc-200 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500 text-sm font-bold text-white">
+                      {getInitials(state.data.fullName)}
+                    </div>
+                  )}
+                  {onUploadAvatar && (
+                    <>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => void handleFileChange(e)}
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingAvatar}
+                        onClick={() => fileInputRef.current?.click()}
+                        title={t('academicCard.changeAvatar')}
+                        className="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-xs transition-colors hover:bg-zinc-100 disabled:opacity-50"
+                      >
+                        <Camera className="h-3 w-3" />
+                      </button>
+                    </>
+                  )}
                 </div>
                 <div>
                   <p className="text-base font-semibold leading-tight text-zinc-900">

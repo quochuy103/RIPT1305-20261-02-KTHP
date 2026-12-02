@@ -193,7 +193,15 @@
     "payNow": "Thanh toán",
     "creatingQr": "Đang tạo QR...",
     "completed": "Hoàn tất",
-    "progress": "Tiến độ hoàn thành"
+    "progress": "Tiến độ hoàn thành",
+    "inProgressCount": "Môn đang học",
+    "coursesUnit": "{{count}} môn",
+    "debtReminder": "Bạn còn {{count}} khoản học phí chưa hoàn tất với tổng công nợ {{amount}}.",
+    "goToPay": "Đi tới thanh toán",
+    "recentActivity": "Hoạt động gần đây",
+    "recentActivityDesc": "Giao dịch gần nhất và các học phần đang theo học",
+    "latestPayment": "Giao dịch thành công gần nhất",
+    "noRecentActivity": "Chưa có hoạt động gần đây."
   },
   "academicCard": {
     "title": "Hồ sơ sinh viên",
@@ -201,7 +209,10 @@
     "err503": "Hệ thống đào tạo tạm thời gián đoạn",
     "err404": "Không tìm thấy sinh viên",
     "errDefault": "Không thể tải thông tin sinh viên",
-    "empty": "Nhập mã sinh viên để xem thông tin học vụ."
+    "empty": "Nhập mã sinh viên để xem thông tin học vụ.",
+    "changeAvatar": "Đổi ảnh đại diện",
+    "avatarUpdated": "Đã cập nhật ảnh đại diện.",
+    "avatarError": "Không thể cập nhật ảnh đại diện."
   },
   "learningCard": {
     "title": "Thông tin học tập",

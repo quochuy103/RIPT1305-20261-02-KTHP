@@ -5,6 +5,7 @@ import {
   Header,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { PaymentService, type PaymentSession } from './payment.service';
 
@@ -25,6 +26,72 @@ export class PaymentController {
   @Post('api/sessions')
   registerSession(@Body() body: Omit<PaymentSession, 'status'>) {
     return this.paymentService.registerSession(body);
+  }
+
+  @Get('pay/:transactionId/submit')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  async submitViaGet(
+    @Param('transactionId') transactionId: string,
+    @Query('outcome') outcomeQuery?: string,
+  ): Promise<string> {
+    const outcome = outcomeQuery === 'FAILED' ? 'FAILED' : 'SUCCESS';
+    try {
+      const result = await this.paymentService.submitPayment(
+        transactionId,
+        outcome,
+      );
+      const isOk = result.status === 'SUCCESS';
+      return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${isOk ? 'Thanh toán thành công' : 'Thanh toán thất bại'}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; margin: 0; padding: 24px 16px; color: #0f172a; }
+    .card { max-width: 420px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 10px 25px rgba(15,23,42,0.08); }
+    .icon { font-size: 48px; margin-bottom: 12px; }
+    h1 { font-size: 20px; margin: 0 0 8px; color: ${isOk ? '#15803d' : '#b91c1c'}; }
+    p { font-size: 14px; color: #475569; margin: 6px 0; }
+    .ref { margin-top: 14px; display: inline-block; padding: 6px 12px; border-radius: 999px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 600; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">${isOk ? '✅' : '❌'}</div>
+    <h1>${isOk ? 'Thanh toán thành công!' : 'Thanh toán thất bại'}</h1>
+    <p>Mã giao dịch: <strong>${transactionId}</strong></p>
+    <p>Hệ thống Portal trên máy tính đã được cập nhật tự động.</p>
+    <div class="ref">Mã tham chiếu: ${result.gatewayRef}</div>
+  </div>
+</body>
+</html>`;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Không thể xử lý giao dịch hoặc mã QR đã được sử dụng.';
+      return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thông báo giao dịch</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; margin: 0; padding: 24px 16px; color: #0f172a; }
+    .card { max-width: 420px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 10px 25px rgba(15,23,42,0.08); }
+    h1 { font-size: 18px; color: #b45309; margin: 0 0 8px; }
+    p { font-size: 14px; color: #475569; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Không thể thực hiện giao dịch</h1>
+    <p>${msg}</p>
+  </div>
+</body>
+</html>`;
+    }
   }
 
   @Post('pay/:transactionId/submit')

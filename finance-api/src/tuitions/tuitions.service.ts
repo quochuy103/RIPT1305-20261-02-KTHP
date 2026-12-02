@@ -44,11 +44,10 @@ export interface WebhookPayload {
 export class TuitionsService {
   private readonly paymentInternalUrl =
     process.env.PAYMENT_INTERNAL_URL || 'http://localhost:3003';
-  private readonly paymentPublicUrl =
-    (process.env.PAYMENT_PUBLIC_URL || 'http://localhost:3003').replace(
-      /\/$/,
-      '',
-    );
+  private readonly paymentPublicUrl = (
+    process.env.PAYMENT_PUBLIC_URL ||
+    'https://speaking-portfolio-below-freeze.trycloudflare.com'
+  ).replace(/\/$/, '');
   private readonly webhookSecret =
     process.env.WEBHOOK_SECRET || 'btl-topic04-webhook-secret';
 
@@ -274,7 +273,7 @@ export class TuitionsService {
       transferContent,
       status: tx.status,
       expiresAt,
-      qrUrl: `${this.paymentPublicUrl}/pay/${transactionId}`,
+      qrUrl: `${this.paymentPublicUrl}/pay/${transactionId}/submit`,
     };
   }
 

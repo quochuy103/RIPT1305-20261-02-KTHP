@@ -17,8 +17,14 @@
 # 1. Cài đặt toàn bộ dependencies (nếu chưa cài)
 npm run install:all
 
-# 2. Chạy đồng thời cả 4 ứng dụng
+# 2. Chạy đồng thời cả 5 ứng dụng (tự bật Cloudflare Tunnel và tự gắn PAYMENT_PUBLIC_URL vào finance-api/.env)
 npm run dev
+
+# Hoặc chạy riêng Cloudflare Tunnel (tự động cập nhật PAYMENT_PUBLIC_URL vào finance-api/.env):
+npm run tunnel
+
+# Hoặc chạy 5 ứng dụng không bật Cloudflare Tunnel:
+npm run dev:no-tunnel
 ```
 
 Truy cập Portal tại: `http://localhost:5173`

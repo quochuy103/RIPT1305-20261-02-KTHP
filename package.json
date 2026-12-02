@@ -17,7 +17,9 @@
     "dev:payment": "npm --prefix payment-service run start:dev",
     "dev:bff": "npm --prefix portal-bff run start:dev",
     "dev:web": "npm --prefix portal-web run dev",
-    "dev": "npx concurrently -n ACADEMIC,FINANCE,PAYMENT,BFF,WEB -c blue,green,yellow,magenta,cyan \"npm run dev:academic\" \"npm run dev:finance\" \"npm run dev:payment\" \"npm run dev:bff\" \"npm run dev:web\"",
+    "tunnel": "node scripts/tunnel.mjs",
+    "dev": "node scripts/dev-with-tunnel.mjs",
+    "dev:no-tunnel": "npx concurrently -n ACADEMIC,FINANCE,PAYMENT,BFF,WEB -c blue,green,yellow,magenta,cyan \"npm run dev:academic\" \"npm run dev:finance\" \"npm run dev:payment\" \"npm run dev:bff\" \"npm run dev:web\"",
     "build:all": "npm --prefix academic-api run build && npm --prefix finance-api run build && npm --prefix payment-service run build && npm --prefix portal-bff run build && npm --prefix portal-web run build"
   },
   "devDependencies": {

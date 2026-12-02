@@ -1,0 +1,30 @@
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+export type CourseStatus = 'PASSED' | 'IN_PROGRESS';
+
+@Entity('learning_records')
+export class LearningRecordEntity {
+  @PrimaryGeneratedColumn()
+  id!: number;
+
+  @Column({ type: 'varchar', length: 16 })
+  studentId!: string;
+
+  @Column({ type: 'varchar', length: 20 })
+  courseCode!: string;
+
+  @Column({ type: 'varchar', length: 150 })
+  courseName!: string;
+
+  @Column({ type: 'integer' })
+  credits!: number;
+
+  @Column({ type: 'varchar', length: 40 })
+  semester!: string;
+
+  @Column({ type: 'float', nullable: true })
+  score!: number | null;
+
+  @Column({ type: 'varchar', length: 20, default: 'IN_PROGRESS' })
+  status!: CourseStatus;
+}

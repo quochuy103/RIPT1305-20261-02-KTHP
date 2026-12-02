@@ -32,6 +32,14 @@ export class UpdateStudentDto {
   major?: string;
 
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @IsNotEmpty({ message: 'Lớp hành chính không được để trống' })
+  className?: string;
+
+  @IsOptional()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'Khóa học không được để trống' })

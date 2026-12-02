@@ -39,6 +39,13 @@ export class CreateStudentDto {
   @IsNotEmpty({ message: 'Ngành học không được để trống' })
   major!: string;
 
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @IsNotEmpty({ message: 'Lớp hành chính không được để trống' })
+  className!: string;
+
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'Khóa học không được để trống' })

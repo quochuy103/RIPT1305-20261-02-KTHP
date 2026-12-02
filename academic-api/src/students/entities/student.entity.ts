@@ -16,6 +16,9 @@ export class StudentEntity {
   @Column({ type: 'varchar', length: 120 })
   major!: string;
 
+  @Column({ type: 'varchar', length: 40, default: '' })
+  className!: string;
+
   @Column({ type: 'varchar', length: 20 })
   cohort!: string;
 

@@ -1,9 +1,10 @@
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, RefreshCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { PaymentQrModal } from '@/components/PaymentQrModal';
 import { StudentAcademicCard } from '@/components/StudentAcademicCard';
 import { StudentFinanceCard } from '@/components/StudentFinanceCard';
 import { StudentLearningCard } from '@/components/StudentLearningCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useStudentPortal } from '@/hooks/useStudentPortal';
 import { portalApi } from '@/lib/api';
@@ -19,8 +20,21 @@ export function StudentPortalPage() {
     useStudentPortal(studentId);
   const [qrSession, setQrSession] = useState<PaymentInitResponse | null>(null);
   const [activeTab, setActiveTab] = useState<StudentTab>('overview');
+  const [paidNotice, setPaidNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!paidNotice) return;
+    const timer = setTimeout(() => setPaidNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [paidNotice]);
+
+  const handleManualRefresh = () => {
+    setPaidNotice(null);
+    void refresh();
+  };
 
   const handleStartPayment = async (feeId: string) => {
+    setPaidNotice(null);
     const session = await portalApi.initOneTimePayment(
       studentId,
       feeId,
@@ -76,7 +90,7 @@ export function StudentPortalPage() {
           size="sm"
           disabled={isRefreshing}
           className="w-full gap-1.5 rounded-xl bg-white sm:w-auto"
-          onClick={() => void refresh()}
+          onClick={handleManualRefresh}
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -84,6 +98,23 @@ export function StudentPortalPage() {
           Làm mới dữ liệu
         </Button>
       </div>
+
+      {paidNotice && (
+        <Alert className="flex items-center justify-between rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <AlertDescription>{paidNotice}</AlertDescription>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaidNotice(null)}
+            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+            title="Đóng thông báo"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </Alert>
+      )}
 
       {activeTab === 'overview' && (
         <div className="space-y-6">
@@ -113,6 +144,9 @@ export function StudentPortalPage() {
         session={qrSession}
         onClose={() => setQrSession(null)}
         onPaymentSucceeded={() => {
+          setPaidNotice(
+            `Thanh toán thành công${qrSession ? ` khoản "${qrSession.title}"` : ''}!`,
+          );
           void refresh();
         }}
       />

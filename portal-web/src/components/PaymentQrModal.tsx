@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   AlertCircle,
@@ -33,6 +33,8 @@ export function PaymentQrModal({
   const [txResult, setTxResult] = useState<PaymentUpdatedEvent | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const isTokenExpired = useAuthStore((s) => s.isTokenExpired);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setTxResult(null);
@@ -40,7 +42,7 @@ export function PaymentQrModal({
 
     const updateTimer = () => {
       if (isTokenExpired()) {
-        onClose();
+        onCloseRef.current();
         return;
       }
       const diff = Math.max(
@@ -55,7 +57,7 @@ export function PaymentQrModal({
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [session, isTokenExpired, onClose]);
+  }, [session?.transactionId, isTokenExpired]);
 
   usePaymentSocket(session?.transactionId || null, (event) => {
     setTxResult(event);
@@ -63,6 +65,15 @@ export function PaymentQrModal({
       onPaymentSucceeded();
     }
   });
+
+  useEffect(() => {
+    if (txResult?.status === 'SUCCESS') {
+      const closeTimer = setTimeout(() => {
+        onCloseRef.current();
+      }, 1200);
+      return () => clearTimeout(closeTimer);
+    }
+  }, [txResult?.status]);
 
   if (!session) return null;
 

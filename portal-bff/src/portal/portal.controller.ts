@@ -14,7 +14,30 @@ import {
 import { AuthGuard, CurrentUser, Roles, RolesGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import type { AuthUser } from '../auth/auth.types';
+import { InvoiceMailerService } from './invoice-mailer.service';
 import { PortalService } from './portal.service';
+
+interface RawInvoice {
+  invoiceNumber: string;
+  transactionId: string;
+  gatewayRef: string | null;
+  studentId: string;
+  feeId: string;
+  feeTitle: string;
+  semester: string;
+  amount: number;
+  method: string;
+  transferContent: string;
+  paidAt: string;
+}
+
+interface RawStudent {
+  studentId: string;
+  fullName: string;
+  email: string;
+  major: string;
+  cohort: string;
+}
 
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
@@ -22,6 +45,7 @@ export class PortalController {
   constructor(
     private readonly portalService: PortalService,
     private readonly authService: AuthService,
+    private readonly invoiceMailer: InvoiceMailerService,
   ) {}
 
   private assertStudentOwnership(user: AuthUser, studentId: string) {
@@ -57,7 +81,11 @@ export class PortalController {
       'academic',
       `/students/${encodeURIComponent(validId)}`,
     );
-    return result.data;
+    const portalAccount = await this.authService.findEmailByStudentId(validId);
+    return {
+      ...(result.data as Record<string, unknown>),
+      portalAccount,
+    };
   }
 
   @Get('academic/students/:studentId/learning')
@@ -162,13 +190,17 @@ export class PortalController {
   async getTuitionsByStudentId(
     @Param('studentId') studentId: string,
     @CurrentUser() user: AuthUser,
+    @Query('semester') semester?: string,
   ) {
     const validId = this.portalService.validateStudentId(studentId);
     this.assertStudentOwnership(user, validId);
+    const qs = semester?.trim()
+      ? `?semester=${encodeURIComponent(semester.trim())}`
+      : '';
     const result = await this.portalService.forwardRequest(
       'Finance API',
       'finance',
-      `/tuitions/${encodeURIComponent(validId)}`,
+      `/tuitions/${encodeURIComponent(validId)}${qs}`,
     );
     return result.data;
   }
@@ -209,6 +241,120 @@ export class PortalController {
       'Finance API',
       'finance',
       `/payments${qs}`,
+    );
+    return result.data;
+  }
+
+  @Get('finance/payments/student/:studentId')
+  @Roles('STUDENT', 'STAFF')
+  async getPaymentsByStudentId(
+    @Param('studentId') studentId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const validId = this.portalService.validateStudentId(studentId);
+    this.assertStudentOwnership(user, validId);
+    const result = await this.portalService.forwardRequest(
+      'Finance API',
+      'finance',
+      `/payments?studentId=${encodeURIComponent(validId)}`,
+    );
+    return result.data;
+  }
+
+  private async buildEnrichedInvoice(transactionId: string, user: AuthUser) {
+    const invRes = await this.portalService.forwardRequest(
+      'Finance API',
+      'finance',
+      `/payments/${encodeURIComponent(transactionId)}/invoice`,
+    );
+    const invoice = invRes.data as RawInvoice;
+    this.assertStudentOwnership(user, invoice.studentId);
+
+    let student: RawStudent | null = null;
+    try {
+      const stuRes = await this.portalService.forwardRequest(
+        'Academic API',
+        'academic',
+        `/students/${encodeURIComponent(invoice.studentId)}`,
+      );
+      student = stuRes.data as RawStudent;
+    } catch {
+      student = null;
+    }
+
+    const portalEmail = await this.authService.findEmailByStudentId(
+      invoice.studentId,
+    );
+
+    return {
+      ...invoice,
+      studentName: student?.fullName || invoice.studentId,
+      major: student?.major || null,
+      cohort: student?.cohort || null,
+      recipientEmail: portalEmail || student?.email || user.email,
+    };
+  }
+
+  @Get('finance/payments/:transactionId/invoice')
+  @Roles('STUDENT', 'STAFF')
+  async getPaymentInvoice(
+    @Param('transactionId') transactionId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.buildEnrichedInvoice(transactionId, user);
+  }
+
+  @Post('finance/payments/:transactionId/send-invoice-email')
+  @Roles('STUDENT', 'STAFF')
+  @HttpCode(HttpStatus.OK)
+  async sendInvoiceEmail(
+    @Param('transactionId') transactionId: string,
+    @Body() body: { email?: string },
+    @CurrentUser() user: AuthUser,
+  ) {
+    const invoice = await this.buildEnrichedInvoice(transactionId, user);
+    const targetEmail = body?.email?.trim() || invoice.recipientEmail;
+    return this.invoiceMailer.sendInvoiceEmail({
+      recipientEmail: targetEmail,
+      invoiceNumber: invoice.invoiceNumber,
+      transactionId: invoice.transactionId,
+      gatewayRef: invoice.gatewayRef,
+      studentId: invoice.studentId,
+      studentName: invoice.studentName,
+      major: invoice.major || undefined,
+      cohort: invoice.cohort || undefined,
+      feeId: invoice.feeId,
+      feeTitle: invoice.feeTitle,
+      semester: invoice.semester,
+      amount: invoice.amount,
+      method: invoice.method,
+      paidAt: invoice.paidAt,
+    });
+  }
+
+  @Get('finance/semesters')
+  @Roles('STUDENT', 'STAFF')
+  async getSemesters() {
+    const result = await this.portalService.forwardRequest(
+      'Finance API',
+      'finance',
+      '/semesters',
+    );
+    return result.data;
+  }
+
+  @Post('finance/semesters')
+  @Roles('STAFF')
+  @HttpCode(HttpStatus.CREATED)
+  async createSemester(@Body() body: unknown) {
+    const result = await this.portalService.forwardRequest(
+      'Finance API',
+      'finance',
+      '/semesters',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
     );
     return result.data;
   }

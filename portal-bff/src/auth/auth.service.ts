@@ -139,6 +139,23 @@ export class AuthService implements OnModuleDestroy {
     return { message: 'Đổi mật khẩu thành công.' };
   }
 
+  private formatStudentPtitEmail(fullName: string): string | null {
+    const parts = fullName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length === 0) return null;
+    if (parts.length === 1) return `${parts[0]}@ptit.stu.edu.vn`;
+    const givenName = parts[parts.length - 1];
+    const initials = parts.slice(0, -1).map((p) => p[0]);
+    return `${[givenName, ...initials].join('.')}@ptit.stu.edu.vn`;
+  }
+
   async createStudentUserIfMissing(
     studentId: string,
     fullName: string,
@@ -148,7 +165,8 @@ export class AuthService implements OnModuleDestroy {
     const candidateEmail =
       emailRaw && PTIT_EMAIL_REGEX.test(emailRaw.trim())
         ? emailRaw.trim().toLowerCase()
-        : `${normalizedId.toLowerCase()}@ptit.stu.edu.vn`;
+        : this.formatStudentPtitEmail(fullName) ||
+          `${normalizedId.toLowerCase()}@ptit.stu.edu.vn`;
 
     const [existing] = await this.pool.query<UserRow[]>(
       'SELECT id FROM users WHERE LOWER(email) = ? OR studentId = ? LIMIT 1',
@@ -164,6 +182,15 @@ export class AuthService implements OnModuleDestroy {
       [candidateEmail, defaultHash, fullName.trim(), 'STUDENT', normalizedId],
     );
     return candidateEmail;
+  }
+
+  async findEmailByStudentId(studentId: string): Promise<string | null> {
+    const normalizedId = studentId.trim().toUpperCase();
+    const [rows] = await this.pool.query<UserRow[]>(
+      'SELECT email FROM users WHERE studentId = ? AND isActive = 1 LIMIT 1',
+      [normalizedId],
+    );
+    return rows[0]?.email ?? null;
   }
 
   verifyToken(token: string): AuthUser {

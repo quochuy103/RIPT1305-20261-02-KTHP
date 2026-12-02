@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiClientError, portalApi } from '@/lib/api';
 import { usePortalStore } from '@/stores/usePortalStore';
-import type { SliceResult, Student, TuitionResponse } from '@/types/portal';
+import type {
+  LearningRecordsResponse,
+  SliceResult,
+  Student,
+  TuitionResponse,
+} from '@/types/portal';
 
 const initialSlice = <T>(): SliceResult<T> => ({
   data: null,
@@ -13,6 +18,8 @@ const initialSlice = <T>(): SliceResult<T> => ({
 
 export function useStudentPortal(studentId?: string) {
   const [academic, setAcademic] = useState<SliceResult<Student>>(initialSlice);
+  const [learning, setLearning] =
+    useState<SliceResult<LearningRecordsResponse>>(initialSlice);
   const [finance, setFinance] = useState<SliceResult<TuitionResponse>>(initialSlice);
   const requestSeqRef = useRef(0);
 
@@ -20,10 +27,9 @@ export function useStudentPortal(studentId?: string) {
   const setCacheEntry = usePortalStore((s) => s.setCacheEntry);
   const invalidateStudent = usePortalStore((s) => s.invalidateStudent);
   const addRecentSearch = usePortalStore((s) => s.addRecentSearch);
-  const setServicesHealth = usePortalStore((s) => s.setServicesHealth);
   const setSelectedStudentId = usePortalStore((s) => s.setSelectedStudentId);
 
-  const fetchBoth = useCallback(
+  const fetchAll = useCallback(
     async (targetId: string, forceRefresh = false) => {
       const normalized = targetId.trim().toUpperCase();
       if (!normalized) return;
@@ -50,11 +56,46 @@ export function useStudentPortal(studentId?: string) {
             httpStatus: cached.financeStatus,
             fromCache: true,
           });
+          // Tải thêm learning records song song
+          setLearning((prev) => ({ ...prev, loading: true, error: null }));
+          try {
+            const learnData = await portalApi.getLearningRecords(normalized);
+            if (reqId === requestSeqRef.current) {
+              setLearning({
+                data: learnData,
+                loading: false,
+                error: null,
+                httpStatus: 200,
+                fromCache: false,
+              });
+            }
+          } catch (err) {
+            if (reqId === requestSeqRef.current) {
+              const status = err instanceof ApiClientError ? err.status : 500;
+              setLearning({
+                data: null,
+                loading: false,
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : 'Không thể tải thông tin học tập.',
+                httpStatus: status,
+                fromCache: false,
+              });
+            }
+          }
           return;
         }
       }
 
       setAcademic({
+        data: null,
+        loading: true,
+        error: null,
+        httpStatus: null,
+        fromCache: false,
+      });
+      setLearning({
         data: null,
         loading: true,
         error: null,
@@ -69,14 +110,13 @@ export function useStudentPortal(studentId?: string) {
         fromCache: false,
       });
 
-      const [acadRes, finRes] = await Promise.allSettled([
+      const [acadRes, learnRes, finRes] = await Promise.allSettled([
         portalApi.getStudentById(normalized),
+        portalApi.getLearningRecords(normalized),
         portalApi.getTuitionsByStudentId(normalized),
       ]);
 
-      if (reqId !== requestSeqRef.current) {
-        return;
-      }
+      if (reqId !== requestSeqRef.current) return;
 
       let nextStudent: Student | null = null;
       let acadError: string | null = null;
@@ -93,6 +133,23 @@ export function useStudentPortal(studentId?: string) {
             : err instanceof Error
               ? err.message
               : 'Không thể tải thông tin sinh viên.';
+      }
+
+      let nextLearning: LearningRecordsResponse | null = null;
+      let learnError: string | null = null;
+      let learnStatus: number | null = 200;
+
+      if (learnRes.status === 'fulfilled') {
+        nextLearning = learnRes.value;
+      } else {
+        const err = learnRes.reason;
+        learnStatus = err instanceof ApiClientError ? err.status : 500;
+        learnError =
+          learnStatus === 503
+            ? 'Dữ liệu học tập tạm thời không khả dụng.'
+            : err instanceof Error
+              ? err.message
+              : 'Không thể tải thông tin học tập.';
       }
 
       let nextTuition: TuitionResponse | null = null;
@@ -120,17 +177,20 @@ export function useStudentPortal(studentId?: string) {
         fromCache: false,
       });
 
+      setLearning({
+        data: nextLearning,
+        loading: false,
+        error: learnError,
+        httpStatus: learnStatus,
+        fromCache: false,
+      });
+
       setFinance({
         data: nextTuition,
         loading: false,
         error: finError,
         httpStatus: finStatus,
         fromCache: false,
-      });
-
-      setServicesHealth({
-        academic: acadStatus === 503 ? 'DOWN' : 'UP',
-        finance: finStatus === 503 ? 'DOWN' : 'UP',
       });
 
       setCacheEntry(normalized, {
@@ -143,59 +203,27 @@ export function useStudentPortal(studentId?: string) {
         cachedAt: Date.now(),
       });
     },
-    [
-      addRecentSearch,
-      getValidCache,
-      setCacheEntry,
-      setSelectedStudentId,
-      setServicesHealth,
-    ],
+    [addRecentSearch, getValidCache, setCacheEntry, setSelectedStudentId],
   );
 
   useEffect(() => {
     if (studentId) {
-      void fetchBoth(studentId, false);
+      void fetchAll(studentId, false);
     }
-  }, [studentId, fetchBoth]);
+  }, [studentId, fetchAll]);
 
   const refresh = useCallback(async () => {
     if (studentId) {
       invalidateStudent(studentId);
-      await fetchBoth(studentId, true);
+      await fetchAll(studentId, true);
     }
-  }, [studentId, invalidateStudent, fetchBoth]);
-
-  const payTuitionItem = useCallback(
-    async (feeId: string, amount: number) => {
-      if (!studentId) return;
-      const normalized = studentId.trim().toUpperCase();
-      const updated = await portalApi.payTuition(normalized, feeId, amount);
-      invalidateStudent(normalized);
-      setFinance({
-        data: updated,
-        loading: false,
-        error: null,
-        httpStatus: 200,
-        fromCache: false,
-      });
-      setCacheEntry(normalized, {
-        student: academic.data,
-        tuition: updated,
-        academicError: academic.error,
-        academicStatus: academic.httpStatus,
-        financeError: null,
-        financeStatus: 200,
-        cachedAt: Date.now(),
-      });
-    },
-    [studentId, invalidateStudent, setCacheEntry, academic],
-  );
+  }, [studentId, invalidateStudent, fetchAll]);
 
   return {
     academic,
+    learning,
     finance,
-    isRefreshing: academic.loading || finance.loading,
+    isRefreshing: academic.loading || learning.loading || finance.loading,
     refresh,
-    payTuitionItem,
   };
 }

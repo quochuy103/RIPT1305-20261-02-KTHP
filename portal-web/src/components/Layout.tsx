@@ -1,52 +1,199 @@
-import { Link, Outlet, useLocation } from 'react-router-dom';
-import { GraduationCap, Users } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
+import { useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  CreditCard,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useAuthStore } from '@/stores/useAuthStore';
+
+function getInitials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length <= 1) return (parts[0] || 'U').slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export function Layout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900"
-          >
-            <GraduationCap className="h-6 w-6 shrink-0 text-blue-600" />
-            <span>Student Portal</span>
-          </Link>
+  const handleLogout = () => {
+    logout('manual');
+    navigate('/login');
+  };
 
-          <nav className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-            <Link
-              to="/"
-              className={buttonVariants({
-                variant: location.pathname === '/' ? 'default' : 'ghost',
-                size: 'sm',
-                className: 'w-full justify-center sm:w-auto',
-              })}
-            >
-              Tra cứu tổng hợp
-            </Link>
-            <Link
-              to="/students"
-              className={buttonVariants({
-                variant:
-                  location.pathname === '/students' ? 'default' : 'ghost',
-                size: 'sm',
-                className: 'w-full justify-center gap-1.5 sm:w-auto',
-              })}
-            >
-              <Users className="h-4 w-4 shrink-0" />
-              <span>Danh sách SV</span>
-            </Link>
+  const isStaff = user?.role === 'STAFF';
+
+  const navItems = [
+    {
+      to: '/',
+      label: isStaff ? 'Tra cứu & Đào tạo' : 'Tổng quan',
+      icon: LayoutDashboard,
+    },
+    ...(isStaff
+      ? [
+          {
+            to: '/students',
+            label: 'Danh sách sinh viên',
+            icon: Users,
+          },
+          {
+            to: '/finance-manage',
+            label: 'Học phí & Giao dịch',
+            icon: CreditCard,
+          },
+        ]
+      : []),
+  ];
+
+  const SidebarContent = () => (
+    <div className="flex h-full flex-col justify-between p-4">
+      <div className="space-y-6">
+        {/* Brand */}
+        <Link
+          to="/"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex items-center gap-2.5 px-2 py-1"
+        >
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-xs">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <span className="text-lg font-bold tracking-tight text-zinc-900">
+            UniPortal
+          </span>
+        </Link>
+
+        {/* Menu */}
+        <div className="space-y-1.5">
+          <p className="px-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+            Menu
+          </p>
+          <nav className="space-y-1">
+            {navItems.map((item) => {
+              const active = location.pathname === item.to;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    active
+                      ? 'bg-zinc-100/90 text-zinc-900'
+                      : 'text-zinc-500 hover:bg-zinc-100/60 hover:text-zinc-900'
+                  }`}
+                >
+                  {active && (
+                    <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-zinc-900" />
+                  )}
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? 'text-zinc-900' : 'text-zinc-400'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
           </nav>
         </div>
-      </header>
+      </div>
 
-      <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
-        <Outlet />
-      </main>
+      {/* Bottom User Card */}
+      {user && (
+        <div className="space-y-2 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-xs font-bold text-white">
+              {getInitials(user.fullName)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-zinc-900">
+                {user.fullName}
+              </p>
+              <p className="truncate text-xs text-zinc-500">
+                {isStaff ? 'Phòng đào tạo' : `Sinh viên · ${user.studentId}`}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full justify-center gap-1.5 rounded-xl bg-white text-xs text-zinc-600 hover:text-zinc-900"
+            onClick={handleLogout}
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Đăng xuất
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F7F8FA] text-zinc-900">
+      <div className="mx-auto flex min-h-screen max-w-[1400px]">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-64 shrink-0 border-r border-zinc-200/80 bg-white lg:sticky lg:top-0 lg:block lg:h-screen">
+          <SidebarContent />
+        </aside>
+
+        {/* Mobile Drawer Overlay */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-zinc-900/40 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <aside className="relative z-10 h-full w-72 bg-white shadow-xl">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="absolute top-4 right-4 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <SidebarContent />
+            </aside>
+          </div>
+        )}
+
+        {/* Main Content */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Mobile Header */}
+          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-zinc-200/80 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+            <Link to="/" className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500 text-white">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
+              <span className="text-base font-bold tracking-tight text-zinc-900">
+                UniPortal
+              </span>
+            </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-xl"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+          </header>
+
+          <main className="flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+            <Outlet />
+          </main>
+        </div>
+      </div>
     </div>
   );
 }

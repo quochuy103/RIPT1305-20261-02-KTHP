@@ -1,6 +1,21 @@
 export type AcademicStatus = 'ACTIVE' | 'RESERVED' | 'GRADUATED';
 export type TuitionStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
 export type ServiceStatus = 'UP' | 'DOWN' | 'UNKNOWN';
+export type UserRole = 'STUDENT' | 'STAFF';
+export type PaymentTxStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED';
+
+export interface AuthUser {
+  username: string;
+  fullName: string;
+  role: UserRole;
+  studentId?: string;
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  expiresAt: number;
+  user: AuthUser;
+}
 
 export interface Student {
   studentId: string;
@@ -10,6 +25,32 @@ export interface Student {
   cohort: string;
   gpa: number;
   academicStatus: AcademicStatus;
+}
+
+export interface CourseRecord {
+  id: number;
+  studentId: string;
+  courseCode: string;
+  courseName: string;
+  credits: number;
+  semester: string;
+  score: number | null;
+  status: 'PASSED' | 'IN_PROGRESS';
+}
+
+export interface LearningRecordsResponse {
+  studentId: string;
+  fullName: string;
+  major: string;
+  cohort: string;
+  gpa: number;
+  academicStatus: AcademicStatus;
+  summary: {
+    completedCredits: number;
+    inProgressCredits: number;
+    totalCourses: number;
+  };
+  courses: CourseRecord[];
 }
 
 export interface TuitionItem {
@@ -35,13 +76,41 @@ export interface TuitionResponse {
   items: TuitionItem[];
 }
 
-export interface ServicesHealthResponse {
-  gateway: 'UP' | 'DOWN';
-  services: {
-    academic: 'UP' | 'DOWN';
-    finance: 'UP' | 'DOWN';
-  };
-  timestamp: string;
+export interface PaymentInitResponse {
+  transactionId: string;
+  studentId: string;
+  feeId: string;
+  title: string;
+  amount: number;
+  method: 'VIETQR' | 'VNPAY' | 'MOMO';
+  transferContent: string;
+  status: PaymentTxStatus;
+  expiresAt: string;
+  qrUrl: string;
+}
+
+export interface PaymentTransaction {
+  transactionId: string;
+  studentId: string;
+  feeId: string;
+  amount: number;
+  method: 'VIETQR' | 'VNPAY' | 'MOMO';
+  transferContent: string;
+  status: PaymentTxStatus;
+  expiresAt: string;
+  gatewayRef: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface PaymentUpdatedEvent {
+  transactionId: string;
+  studentId: string;
+  feeId: string;
+  status: PaymentTxStatus;
+  amount: number;
+  gatewayRef: string | null;
+  completedAt: string | null;
 }
 
 export interface SliceResult<T> {

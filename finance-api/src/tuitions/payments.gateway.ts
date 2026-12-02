@@ -1,3 +1,4 @@
+import { InjectRepository } from '@nestjs/typeorm';
 import {
   ConnectedSocket,
   MessageBody,
@@ -6,6 +7,8 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { Repository } from 'typeorm';
+import { PaymentTransactionEntity } from './entities/payment-transaction.entity';
 
 @WebSocketGateway({
   cors: {
@@ -16,14 +19,35 @@ export class PaymentsGateway {
   @WebSocketServer()
   server!: Server;
 
+  constructor(
+    @InjectRepository(PaymentTransactionEntity)
+    private readonly paymentRepo: Repository<PaymentTransactionEntity>,
+  ) {}
+
   @SubscribeMessage('payment:join')
-  handleJoin(
+  async handleJoin(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { transactionId?: string },
   ) {
     if (payload?.transactionId) {
       const room = `txn:${payload.transactionId}`;
       void client.join(room);
+
+      const existing = await this.paymentRepo.findOne({
+        where: { transactionId: payload.transactionId },
+      });
+      if (existing && existing.status !== 'PENDING') {
+        client.emit('payment:updated', {
+          transactionId: existing.transactionId,
+          studentId: existing.studentId,
+          feeId: existing.feeId,
+          status: existing.status,
+          amount: existing.amount,
+          gatewayRef: existing.gatewayRef,
+          completedAt: existing.completedAt,
+        });
+      }
+
       return { joined: room };
     }
     return { joined: null };

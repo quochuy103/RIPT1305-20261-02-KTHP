@@ -1,4 +1,7 @@
 import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as dotenv from 'dotenv';
 import {
   BadRequestException,
   Injectable,
@@ -44,12 +47,26 @@ export interface WebhookPayload {
 export class TuitionsService {
   private readonly paymentInternalUrl =
     process.env.PAYMENT_INTERNAL_URL || 'http://localhost:3003';
-  private readonly paymentPublicUrl = (
-    process.env.PAYMENT_PUBLIC_URL ||
-    'https://speaking-portfolio-below-freeze.trycloudflare.com'
-  ).replace(/\/$/, '');
   private readonly webhookSecret =
     process.env.WEBHOOK_SECRET || 'btl-topic04-webhook-secret';
+
+  private getPaymentPublicUrl(): string {
+    try {
+      const envPath = path.join(process.cwd(), '.env');
+      if (fs.existsSync(envPath)) {
+        const parsed = dotenv.parse(fs.readFileSync(envPath, 'utf8'));
+        if (parsed.PAYMENT_PUBLIC_URL?.trim()) {
+          return parsed.PAYMENT_PUBLIC_URL.trim().replace(/\/$/, '');
+        }
+      }
+    } catch {
+      // ignore read errors and fallback to process.env
+    }
+    return (process.env.PAYMENT_PUBLIC_URL || 'http://localhost:3003').replace(
+      /\/$/,
+      '',
+    );
+  }
 
   constructor(
     @InjectRepository(TuitionEntity)
@@ -125,7 +142,7 @@ export class TuitionsService {
   }
 
   async createTuition(dto: CreateTuitionDto): Promise<TuitionEntity> {
-    const feeId = `FEE-${Date.now().toString().slice(-6)}`;
+    const feeId = `FEE-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const entity = this.tuitionRepo.create({
       feeId,
       studentId: dto.studentId,
@@ -136,7 +153,14 @@ export class TuitionsService {
       dueDate: dto.dueDate,
       status: 'UNPAID',
     });
-    return this.tuitionRepo.save(entity);
+    try {
+      return await this.tuitionRepo.save(entity);
+    } catch (err) {
+      console.error('createTuition error:', err);
+      throw new BadRequestException(
+        'Dữ liệu khoản thu không hợp lệ hoặc vượt quá giới hạn cho phép.',
+      );
+    }
   }
 
   async findByStudentId(rawId: string): Promise<TuitionResponse> {
@@ -217,6 +241,18 @@ export class TuitionsService {
       );
     }
 
+    // Hủy các giao dịch PENDING cũ của cùng khoản thu để đảm bảo chỉ 1 One-Time QR có hiệu lực
+    await this.paymentRepo
+      .createQueryBuilder()
+      .update(PaymentTransactionEntity)
+      .set({ status: 'EXPIRED', completedAt: new Date().toISOString() })
+      .where('studentId = :studentId AND feeId = :feeId AND status = :status', {
+        studentId,
+        feeId: item.feeId,
+        status: 'PENDING',
+      })
+      .execute();
+
     const transactionId = `TXN-${crypto.randomUUID().toUpperCase()}`;
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
@@ -273,7 +309,7 @@ export class TuitionsService {
       transferContent,
       status: tx.status,
       expiresAt,
-      qrUrl: `${this.paymentPublicUrl}/pay/${transactionId}/submit`,
+      qrUrl: `${this.getPaymentPublicUrl()}/pay/${transactionId}/submit`,
     };
   }
 
@@ -325,22 +361,30 @@ export class TuitionsService {
     }
 
     if (payload.event === 'payment.succeeded') {
-      tx.status = 'SUCCESS';
-      tx.gatewayRef = payload.gatewayRef;
-      tx.completedAt = nowIso;
-      await this.paymentRepo.save(tx);
-
       const tuition = await this.tuitionRepo.findOne({
         where: { studentId: tx.studentId, feeId: tx.feeId },
       });
-      if (tuition) {
-        tuition.paidAmount = Math.min(
-          tuition.amount,
-          tuition.paidAmount + tx.amount,
-        );
-        tuition.status =
-          tuition.paidAmount >= tuition.amount ? 'PAID' : 'PARTIAL';
-        await this.tuitionRepo.save(tuition);
+
+      if (tuition && tuition.paidAmount >= tuition.amount) {
+        tx.status = 'FAILED';
+        tx.gatewayRef = payload.gatewayRef;
+        tx.completedAt = nowIso;
+        await this.paymentRepo.save(tx);
+      } else {
+        tx.status = 'SUCCESS';
+        tx.gatewayRef = payload.gatewayRef;
+        tx.completedAt = nowIso;
+        await this.paymentRepo.save(tx);
+
+        if (tuition) {
+          tuition.paidAmount = Math.min(
+            tuition.amount,
+            tuition.paidAmount + tx.amount,
+          );
+          tuition.status =
+            tuition.paidAmount >= tuition.amount ? 'PAID' : 'PARTIAL';
+          await this.tuitionRepo.save(tuition);
+        }
       }
     } else {
       tx.status = 'FAILED';

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import type {
   LearningRecordsResponse,
   LoginResponse,
+  ChangePasswordResponse,
   PaymentInitResponse,
   PaymentTransaction,
   Student,
@@ -102,6 +103,12 @@ export const portalApi = {
       method: 'POST',
       body: JSON.stringify(payload),
       skipAuth: true,
+    }),
+
+  changePassword: (payload: { oldPassword: string; newPassword: string }) =>
+    requestBff<ChangePasswordResponse>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   getStudents: (major?: string) => {

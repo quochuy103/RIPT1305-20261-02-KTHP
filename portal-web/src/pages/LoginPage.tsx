@@ -37,7 +37,7 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: '', password: '' },
+    defaultValues: { email: '', password: '' },
   });
 
   const performLogin = async (values: LoginFormValues) => {
@@ -54,10 +54,10 @@ export function LoginPage() {
     }
   };
 
-  const quickLogin = (username: string) => {
-    setValue('username', username, { shouldValidate: true });
+  const quickLogin = (email: string) => {
+    setValue('email', email, { shouldValidate: true });
     setValue('password', '123456', { shouldValidate: true });
-    void performLogin({ username, password: '123456' });
+    void performLogin({ email, password: '123456' });
   };
 
   return (
@@ -93,18 +93,19 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit(performLogin)} className="space-y-3.5">
             <div className="space-y-1.5">
-              <Label htmlFor="login-username" className="text-xs font-medium text-zinc-700">
-                Tên đăng nhập / Mã sinh viên
+              <Label htmlFor="login-email" className="text-xs font-medium text-zinc-700">
+                Email đăng nhập (@ptit.stu.edu.vn)
               </Label>
               <Input
-                id="login-username"
+                id="login-email"
+                type="email"
                 className="rounded-xl"
-                placeholder="VD: SV001 hoặc daotao"
-                {...register('username')}
+                placeholder="VD: sv1@ptit.stu.edu.vn hoặc daotao1@ptit.stu.edu.vn"
+                {...register('email')}
               />
-              {errors.username && (
+              {errors.email && (
                 <p className="text-xs text-red-600">
-                  {errors.username.message}
+                  {errors.email.message}
                 </p>
               )}
             </div>
@@ -148,7 +149,7 @@ export function LoginPage() {
                 variant="outline"
                 size="sm"
                 className="rounded-xl"
-                onClick={() => quickLogin('SV001')}
+                onClick={() => quickLogin('sv1@ptit.stu.edu.vn')}
               >
                 SV001
               </Button>
@@ -157,7 +158,7 @@ export function LoginPage() {
                 variant="outline"
                 size="sm"
                 className="rounded-xl"
-                onClick={() => quickLogin('SV002')}
+                onClick={() => quickLogin('sv2@ptit.stu.edu.vn')}
               >
                 SV002
               </Button>
@@ -166,7 +167,7 @@ export function LoginPage() {
                 variant="secondary"
                 size="sm"
                 className="gap-1 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                onClick={() => quickLogin('daotao')}
+                onClick={() => quickLogin('daotao1@ptit.stu.edu.vn')}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Phòng đào tạo

@@ -9,14 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import type { SliceResult, TuitionResponse } from '@/types/portal';
 
 const formatVnd = (value: number) =>
@@ -77,7 +69,7 @@ export function StudentFinanceCard({
       : 0;
 
   return (
-    <Card className="flex h-full flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <Card className="flex flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -94,7 +86,7 @@ export function StudentFinanceCard({
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 pt-0">
+      <CardContent className="flex flex-1 flex-col pt-0">
         {state.loading && (
           <div className="animate-pulse space-y-4">
             <div className="grid grid-cols-3 gap-3">
@@ -193,17 +185,18 @@ export function StudentFinanceCard({
               </Alert>
             )}
 
-            {/* Mobile card list */}
-            <div className="space-y-3 sm:hidden">
+            <div className="space-y-2.5">
               {state.data.items.map((item) => (
                 <div
                   key={item.feeId}
-                  className="space-y-2.5 rounded-xl border border-zinc-200/70 bg-white p-3.5"
+                  className="space-y-2 rounded-xl border border-zinc-200/70 bg-white p-3 transition-colors hover:border-zinc-300"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-medium text-zinc-900">{item.title}</p>
-                      <p className="text-xs text-zinc-500">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-zinc-900">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-zinc-500">
                         {item.semester} · Hạn: {item.dueDate}
                       </p>
                     </div>
@@ -213,14 +206,27 @@ export function StudentFinanceCard({
                       {tuitionPillMap[item.status].text}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-t border-zinc-100 pt-2.5">
-                    <div>
-                      <p className="text-xs text-zinc-500">Còn nợ</p>
-                      <p className="text-sm font-semibold tabular-nums text-zinc-900">
-                        {formatVnd(item.remainingAmount)}
-                      </p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-2.5">
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <div>
+                        <span className="text-xs text-zinc-500">Còn nợ: </span>
+                        <span
+                          className={`text-sm font-bold tabular-nums ${
+                            item.remainingAmount > 0
+                              ? 'text-rose-600'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatVnd(item.remainingAmount)}
+                        </span>
+                      </div>
+                      <span className="text-xs tabular-nums text-zinc-400">
+                        Tổng: {formatVnd(item.amount)}
+                      </span>
                     </div>
-                    {item.remainingAmount > 0 && allowPayment && onStartPayment ? (
+
+                    {allowPayment && item.remainingAmount > 0 && onStartPayment ? (
                       <Button
                         type="button"
                         size="sm"
@@ -242,69 +248,6 @@ export function StudentFinanceCard({
                   </div>
                 </div>
               ))}
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto rounded-xl border border-zinc-200/70 sm:block">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-zinc-50/70">
-                    <TableHead>Khoản thu</TableHead>
-                    <TableHead className="text-right">Còn nợ</TableHead>
-                    <TableHead>Trạng thái</TableHead>
-                    {allowPayment && (
-                      <TableHead className="text-right">Thao tác</TableHead>
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {state.data.items.map((item) => (
-                    <TableRow key={item.feeId} className="hover:bg-zinc-50/50">
-                      <TableCell>
-                        <div className="font-medium text-zinc-900">
-                          {item.title}
-                        </div>
-                        <div className="text-xs text-zinc-500">
-                          {item.semester} · Hạn: {item.dueDate}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums text-zinc-800">
-                        {formatVnd(item.remainingAmount)}
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
-                        >
-                          {tuitionPillMap[item.status].text}
-                        </span>
-                      </TableCell>
-                      {allowPayment && (
-                        <TableCell className="text-right">
-                          {item.remainingAmount > 0 && onStartPayment ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="gap-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
-                              disabled={creatingQrId === item.feeId}
-                              onClick={() => void handlePay(item.feeId)}
-                            >
-                              <QrCode className="h-3.5 w-3.5" />
-                              {creatingQrId === item.feeId
-                                ? 'Đang tạo...'
-                                : 'Thanh toán'}
-                            </Button>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Hoàn tất
-                            </span>
-                          )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
             </div>
           </div>
         )}

@@ -1,13 +1,33 @@
 import { z } from 'zod';
 
 export const STUDENT_ID_REGEX = /^SV\d{3,6}$/;
+export const PTIT_EMAIL_REGEX = /^[^@\s]+@ptit\.stu\.edu\.vn$/i;
 
 export const loginSchema = z.object({
-  username: z.string().trim().min(1, 'Vui lòng nhập tên đăng nhập'),
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Vui lòng nhập email đăng nhập')
+    .refine((val) => PTIT_EMAIL_REGEX.test(val), {
+      message: 'Email phải đúng chuẩn ...@ptit.stu.edu.vn',
+    }),
   password: z.string().trim().min(1, 'Vui lòng nhập mật khẩu'),
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    oldPassword: z.string().trim().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+    newPassword: z.string().trim().min(6, 'Mật khẩu mới tối thiểu 6 ký tự'),
+    confirmPassword: z.string().trim().min(1, 'Vui lòng xác nhận mật khẩu mới'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Mật khẩu xác nhận không khớp',
+    path: ['confirmPassword'],
+  });
+
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 
 export const studentLookupSchema = z.object({
   studentId: z
@@ -66,13 +86,26 @@ export const createTuitionSchema = z.object({
     .refine((val) => STUDENT_ID_REGEX.test(val), {
       message: 'Mã sinh viên phải theo định dạng SVxxx (ví dụ: SV001)',
     }),
-  semester: z.string().trim().min(2, 'Học kỳ không được để trống'),
-  title: z.string().trim().min(3, 'Tên khoản thu tối thiểu 3 ký tự'),
+  semester: z
+    .string()
+    .trim()
+    .min(2, 'Học kỳ không được để trống')
+    .max(50, 'Học kỳ tối đa 50 ký tự'),
+  title: z
+    .string()
+    .trim()
+    .min(3, 'Tên khoản thu tối thiểu 3 ký tự')
+    .max(200, 'Tên khoản thu tối đa 200 ký tự'),
   amount: z
     .number({ error: 'Số tiền phải là số nguyên' })
     .int('Số tiền phải là số nguyên (VND)')
-    .min(1000, 'Số tiền tối thiểu là 1.000 VND'),
-  dueDate: z.string().trim().min(4, 'Vui lòng nhập hạn đóng (YYYY-MM-DD)'),
+    .min(1000, 'Số tiền tối thiểu là 1.000 VND')
+    .max(2000000000, 'Số tiền tối đa là 2.000.000.000 VND'),
+  dueDate: z
+    .string()
+    .trim()
+    .min(4, 'Vui lòng chọn hạn đóng (YYYY-MM-DD)')
+    .max(20, 'Hạn đóng tối đa 20 ký tự'),
 });
 
 export type CreateTuitionFormValues = z.infer<typeof createTuitionSchema>;

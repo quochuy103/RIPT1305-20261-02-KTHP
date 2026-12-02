@@ -240,12 +240,11 @@ export function HomePage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-6">
         <StudentAcademicCard state={academic} />
         <StudentFinanceCard state={finance} allowPayment={false} />
+        <StudentLearningCard state={learning} />
       </div>
-
-      <StudentLearningCard state={learning} />
     </div>
   );
 }

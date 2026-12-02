@@ -118,14 +118,12 @@ export function StudentPortalPage() {
 
       {activeTab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <StudentAcademicCard state={academic} />
-            <StudentFinanceCard
-              state={finance}
-              allowPayment
-              onStartPayment={handleStartPayment}
-            />
-          </div>
+          <StudentAcademicCard state={academic} />
+          <StudentFinanceCard
+            state={finance}
+            allowPayment
+            onStartPayment={handleStartPayment}
+          />
           <StudentLearningCard state={learning} />
         </div>
       )}

@@ -45,7 +45,7 @@ export function StudentAcademicCard({
   state: SliceResult<Student>;
 }) {
   return (
-    <Card className="flex h-full flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <Card className="flex flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -62,7 +62,7 @@ export function StudentAcademicCard({
         </div>
       </CardHeader>
 
-      <CardContent className="flex-1 pt-0">
+      <CardContent className="pt-0">
         {state.loading && (
           <div className="animate-pulse space-y-4">
             <div className="flex items-center gap-3">
@@ -126,7 +126,7 @@ export function StudentAcademicCard({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <Hash className="h-3.5 w-3.5 text-zinc-400" />

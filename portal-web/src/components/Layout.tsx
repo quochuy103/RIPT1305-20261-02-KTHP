@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CreditCard,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -9,6 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/useAuthStore';
 
@@ -24,6 +26,7 @@ export function Layout() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [changePwOpen, setChangePwOpen] = useState(false);
 
   const handleLogout = () => {
     logout('manual');
@@ -123,16 +126,31 @@ export function Layout() {
               </p>
             </div>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full justify-center gap-1.5 rounded-xl bg-white text-xs text-zinc-600 hover:text-zinc-900"
-            onClick={handleLogout}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Đăng xuất
-          </Button>
+          <div className="grid grid-cols-1 gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-center gap-1.5 rounded-xl bg-white text-xs text-zinc-600 hover:text-zinc-900"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setChangePwOpen(true);
+              }}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Đổi mật khẩu
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full justify-center gap-1.5 rounded-xl bg-white text-xs text-zinc-600 hover:text-zinc-900"
+              onClick={handleLogout}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Đăng xuất
+            </Button>
+          </div>
         </div>
       )}
     </div>
@@ -194,6 +212,10 @@ export function Layout() {
           </main>
         </div>
       </div>
+      <ChangePasswordModal
+        open={changePwOpen}
+        onClose={() => setChangePwOpen(false)}
+      />
     </div>
   );
 }

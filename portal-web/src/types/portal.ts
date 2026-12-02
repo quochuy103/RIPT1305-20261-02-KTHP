@@ -5,6 +5,8 @@ export type UserRole = 'STUDENT' | 'STAFF';
 export type PaymentTxStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED';
 
 export interface AuthUser {
+  sub?: number;
+  email?: string;
   username: string;
   fullName: string;
   role: UserRole;
@@ -15,6 +17,10 @@ export interface LoginResponse {
   accessToken: string;
   expiresAt: number;
   user: AuthUser;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
 }
 
 export interface Student {

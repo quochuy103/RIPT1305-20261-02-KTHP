@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { usePortalStore } from '@/stores/usePortalStore';
 import type { AuthUser, LoginResponse } from '@/types/portal';
 
 interface AuthStoreState {
@@ -21,15 +22,18 @@ export const useAuthStore = create<AuthStoreState>()(
       user: null,
       sessionNotice: null,
 
-      setSession: (data) =>
+      setSession: (data) => {
+        usePortalStore.getState().clearAllCache();
         set({
           accessToken: data.accessToken,
           expiresAt: data.expiresAt,
           user: data.user,
           sessionNotice: null,
-        }),
+        });
+      },
 
-      logout: (reason = 'manual') =>
+      logout: (reason = 'manual') => {
+        usePortalStore.getState().clearAllCache();
         set({
           accessToken: null,
           expiresAt: null,
@@ -38,7 +42,8 @@ export const useAuthStore = create<AuthStoreState>()(
             reason === 'expired'
               ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
               : null,
-        }),
+        });
+      },
 
       clearNotice: () => set({ sessionNotice: null }),
 

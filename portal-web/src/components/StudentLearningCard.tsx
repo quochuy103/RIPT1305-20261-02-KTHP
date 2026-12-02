@@ -18,8 +18,10 @@ const codeBadgePalettes = [
 
 export function StudentLearningCard({
   state,
+  columns = 2,
 }: {
   state: SliceResult<LearningRecordsResponse>;
+  columns?: 1 | 2;
 }) {
   return (
     <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
@@ -82,7 +84,9 @@ export function StudentLearningCard({
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
+            <div
+              className={`grid gap-3 ${columns === 2 ? 'md:grid-cols-2' : 'grid-cols-1'}`}
+            >
               {state.data.courses.map((course, idx) => (
                 <div
                   key={course.id}

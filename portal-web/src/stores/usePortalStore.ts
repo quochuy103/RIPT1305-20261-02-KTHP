@@ -26,6 +26,7 @@ interface PortalStoreState {
   getValidCache: (studentId: string) => CachedPortalEntry | null;
   setCacheEntry: (studentId: string, entry: CachedPortalEntry) => void;
   invalidateStudent: (studentId: string) => void;
+  clearAllCache: () => void;
   setServicesHealth: (health: {
     academic: ServiceStatus;
     finance: ServiceStatus;
@@ -81,6 +82,8 @@ export const usePortalStore = create<PortalStoreState>((set, get) => ({
       delete next[normalized];
       return { studentCache: next };
     }),
+
+  clearAllCache: () => set({ studentCache: {}, selectedStudentId: '' }),
 
   setServicesHealth: (servicesHealth) => set({ servicesHealth }),
 }));

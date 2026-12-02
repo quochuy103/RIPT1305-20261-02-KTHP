@@ -2,7 +2,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Search } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -84,35 +83,51 @@ export function StudentLookupForm({
         className="flex flex-col gap-3 sm:flex-row sm:items-end"
       >
         <div className="flex-1 space-y-1.5">
-          <Label htmlFor="studentId">Mã sinh viên (VD: SV001)</Label>
-          <Input
-            id="studentId"
-            placeholder="Nhập mã sinh viên (ví dụ: SV001)..."
-            {...register('studentId')}
-          />
+          <Label
+            htmlFor="studentId"
+            className="text-xs font-medium text-zinc-700"
+          >
+            Mã sinh viên (VD: SV001)
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <Input
+              id="studentId"
+              className="rounded-xl pl-9"
+              placeholder="Nhập mã sinh viên (ví dụ: SV001)..."
+              {...register('studentId')}
+            />
+          </div>
           {errors.studentId && (
-            <p className="text-sm font-medium text-red-600">
+            <p className="text-xs font-medium text-red-600">
               {errors.studentId.message}
             </p>
           )}
         </div>
-        <Button type="submit" className="w-full gap-2 sm:w-auto">
+        <Button
+          type="submit"
+          className="w-full gap-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 sm:w-auto"
+        >
           <Search className="h-4 w-4" />
           Tra cứu
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
         <span>Tra cứu gần đây:</span>
         {recentSearches.map((id) => (
-          <Badge
+          <button
             key={id}
-            variant="secondary"
-            className="cursor-pointer hover:bg-slate-200"
+            type="button"
             onClick={() => handleQuickPick(id)}
+            className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+              id === normalizedInitial
+                ? 'bg-zinc-900 text-white'
+                : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+            }`}
           >
             {id}
-          </Badge>
+          </button>
         ))}
       </div>
     </div>

@@ -5,18 +5,20 @@
   "workspaces": [
     "academic-api",
     "finance-api",
+    "payment-service",
     "portal-bff",
     "portal-web"
   ],
   "description": "Chủ đề 04: Tích hợp ứng dụng thông qua REST API và cổng thông tin Portal",
   "scripts": {
-    "install:all": "npm install --prefix academic-api && npm install --prefix finance-api && npm install --prefix portal-bff && npm install --prefix portal-web",
+    "install:all": "npm install --prefix academic-api && npm install --prefix finance-api && npm install --prefix payment-service && npm install --prefix portal-bff && npm install --prefix portal-web",
     "dev:academic": "npm --prefix academic-api run start:dev",
     "dev:finance": "npm --prefix finance-api run start:dev",
+    "dev:payment": "npm --prefix payment-service run start:dev",
     "dev:bff": "npm --prefix portal-bff run start:dev",
     "dev:web": "npm --prefix portal-web run dev",
-    "dev": "npx concurrently -n ACADEMIC,FINANCE,BFF,WEB -c blue,green,magenta,cyan \"npm run dev:academic\" \"npm run dev:finance\" \"npm run dev:bff\" \"npm run dev:web\"",
-    "build:all": "npm --prefix academic-api run build && npm --prefix finance-api run build && npm --prefix portal-bff run build && npm --prefix portal-web run build"
+    "dev": "npx concurrently -n ACADEMIC,FINANCE,PAYMENT,BFF,WEB -c blue,green,yellow,magenta,cyan \"npm run dev:academic\" \"npm run dev:finance\" \"npm run dev:payment\" \"npm run dev:bff\" \"npm run dev:web\"",
+    "build:all": "npm --prefix academic-api run build && npm --prefix finance-api run build && npm --prefix payment-service run build && npm --prefix portal-bff run build && npm --prefix portal-web run build"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

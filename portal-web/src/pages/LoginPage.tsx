@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, GraduationCap, LogIn, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -24,15 +24,36 @@ export function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const currentLang = i18n.language === 'en' ? 'en' : 'vi';
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const sessionNotice = useAuthStore((s) => s.sessionNotice);
   const clearNotice = useAuthStore((s) => s.clearNotice);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  const isExpired =
+  const hasExpiredFlag =
     searchParams.get('reason') === 'expired' || Boolean(sessionNotice);
+  const [showExpiredNotice, setShowExpiredNotice] = useState(hasExpiredFlag);
   const redirectPath = searchParams.get('redirect') || '/';
+
+  useEffect(() => {
+    if (hasExpiredFlag) {
+      setShowExpiredNotice(true);
+    }
+  }, [hasExpiredFlag]);
+
+  useEffect(() => {
+    if (!showExpiredNotice) return;
+    const timer = window.setTimeout(() => {
+      setShowExpiredNotice(false);
+      clearNotice();
+      if (searchParams.get('reason') === 'expired') {
+        const next = new URLSearchParams(searchParams);
+        next.delete('reason');
+        setSearchParams(next, { replace: true });
+      }
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [showExpiredNotice, clearNotice, searchParams, setSearchParams]);
 
   const {
     register,
@@ -104,12 +125,9 @@ export function LoginPage() {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {isExpired && (
+          {showExpiredNotice && (
             <Alert variant="destructive" className="rounded-xl">
-              <AlertDescription>
-                {sessionNotice ||
-                  'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'}
-              </AlertDescription>
+              <AlertDescription>{t('auth.sessionExpired')}</AlertDescription>
             </Alert>
           )}
 

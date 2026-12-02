@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -14,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { NoticePopup } from '@/components/NoticePopup';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -202,21 +202,10 @@ export function StudentsManagePage() {
         </div>
       </div>
 
-      {submitSuccess && (
-        <Alert className="flex items-center justify-between rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <AlertDescription>{submitSuccess}</AlertDescription>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSubmitSuccess(null)}
-            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </Alert>
-      )}
+      <NoticePopup
+        message={submitSuccess}
+        onClose={() => setSubmitSuccess(null)}
+      />
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -64,8 +64,13 @@
     "PENDING": "Pending",
     "FAILED": "Failed",
     "EXPIRED": "Expired",
-    "PASSED": "Passed",
+    "PASSED": "Completed",
     "IN_PROGRESS": "In progress"
+  },
+  "courseStatus": {
+    "PASSED": "Completed",
+    "IN_PROGRESS": "In progress",
+    "FAILED": "Failed"
   },
   "fields": {
     "studentId": "Student ID",
@@ -93,7 +98,7 @@
   },
   "home": {
     "title": "Lookup & Academic Updates",
-    "subtitle": "Search student profiles, learning records, and tuition status",
+    "subtitle": "Search student profiles, learning records, and manage courses",
     "editTraining": "Edit academic info",
     "closeEdit": "Close edit form",
     "editTitle": "Update academic profile: {{studentId}}",
@@ -110,7 +115,18 @@
     "score": "Score",
     "feeItemCol": "Fee item",
     "noLearning": "No learning records found.",
-    "noTuition": "No tuition items found."
+    "noTuition": "No tuition items found.",
+    "resetPwd": "Reset password (123456)",
+    "resetPwdError": "Failed to reset password.",
+    "exportTranscript": "Export transcript",
+    "addCourse": "Add course",
+    "editCourseScore": "Edit score / status",
+    "deleteCourse": "Delete course",
+    "invalidScore": "Score must be between 0 and 10.",
+    "courseAdded": "Added course and recalculated GPA.",
+    "courseUpdated": "Updated course score/status and GPA.",
+    "courseDeleted": "Deleted course and recalculated GPA.",
+    "courseActionError": "Course action failed."
   },
   "students": {
     "title": "Students Directory",

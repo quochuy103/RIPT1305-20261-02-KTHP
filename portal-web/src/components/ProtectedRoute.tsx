@@ -20,14 +20,20 @@ export function ProtectedRoute({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (useAuthStore.getState().isTokenExpired()) {
+      const state = useAuthStore.getState();
+      if (state.accessToken && state.isTokenExpired()) {
         logout('expired');
       }
     }, 5000);
     return () => clearInterval(timer);
   }, [logout]);
 
-  if (!accessToken || !user || isTokenExpired()) {
+  if (!accessToken || !user) {
+    const redirect = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${redirect}`} replace />;
+  }
+
+  if (isTokenExpired()) {
     const redirect = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?redirect=${redirect}&reason=expired`} replace />;
   }

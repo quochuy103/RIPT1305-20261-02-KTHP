@@ -3,20 +3,24 @@ import {
   AlertCircle,
   Award,
   BookMarked,
+  Check,
   CheckCircle2,
   Clock,
-  CreditCard,
+  Download,
   GraduationCap,
+  KeyRound,
   Layers,
   Mail,
   Pencil,
+  Plus,
   RefreshCw,
-  Wallet,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { NoticePopup } from '@/components/NoticePopup';
 import { StudentLookupForm } from '@/components/StudentLookupForm';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -45,12 +49,7 @@ import {
   type UpdateStudentFormValues,
 } from '@/lib/schemas';
 import { usePortalStore } from '@/stores/usePortalStore';
-import type { AcademicStatus, TuitionStatus } from '@/types/portal';
-
-const formatVnd = (value: number) =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
-    value,
-  );
+import type { AcademicStatus, CourseRecord } from '@/types/portal';
 
 const academicStatusMap: Record<
   AcademicStatus,
@@ -70,15 +69,6 @@ const academicStatusMap: Record<
   },
 };
 
-const tuitionBadgeMap: Record<
-  TuitionStatus,
-  { text: string; className: string }
-> = {
-  PAID: { text: 'Đã đóng đủ', className: 'bg-emerald-50 text-emerald-700' },
-  PARTIAL: { text: 'Đóng 1 phần', className: 'bg-amber-50 text-amber-700' },
-  UNPAID: { text: 'Chưa đóng', className: 'bg-rose-50 text-rose-700' },
-};
-
 function getInitials(fullName: string) {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length <= 1) return (parts[0] || 'SV').slice(0, 2).toUpperCase();
@@ -89,14 +79,35 @@ export function HomePage() {
   const { t } = useTranslation();
   const storedId = usePortalStore((s) => s.selectedStudentId);
   const [activeId, setActiveId] = useState(storedId || 'SV001');
-  const [selectedSemester, setSelectedSemester] = useState('ALL');
 
-  const { academic, learning, finance, isRefreshing, refresh } =
+  const { academic, learning, isRefreshing, refresh } =
     useStudentPortal(activeId);
 
   const [editing, setEditing] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<string | null>(null);
   const [updateErr, setUpdateErr] = useState<string | null>(null);
+  const [resettingPwd, setResettingPwd] = useState(false);
+
+  const [courseSemesterFilter, setCourseSemesterFilter] = useState('ALL');
+  const [courseStatusFilter, setCourseStatusFilter] = useState<
+    'ALL' | 'PASSED' | 'IN_PROGRESS' | 'FAILED'
+  >('ALL');
+
+  const [addCourseOpen, setAddCourseOpen] = useState(false);
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newCourseName, setNewCourseName] = useState('');
+  const [newCourseCredits, setNewCourseCredits] = useState(3);
+  const [newCourseSemester, setNewCourseSemester] = useState('HK1 2025-2026');
+  const [newCourseScore, setNewCourseScore] = useState('');
+  const [addingCourse, setAddingCourse] = useState(false);
+  const [courseErr, setCourseErr] = useState<string | null>(null);
+
+  const [editingCourseId, setEditingCourseId] = useState<number | null>(null);
+  const [editScore, setEditScore] = useState('');
+  const [editStatus, setEditStatus] = useState<
+    'PASSED' | 'IN_PROGRESS' | 'FAILED'
+  >('IN_PROGRESS');
+  const [savingCourse, setSavingCourse] = useState(false);
 
   const {
     register,
@@ -121,50 +132,221 @@ export function HomePage() {
     }
   }, [academic.data, reset]);
 
-  const semesters = useMemo(() => {
-    if (!finance.data) return [];
-    if (finance.data.semesters && finance.data.semesters.length > 0) {
-      return finance.data.semesters;
-    }
-    return Array.from(
-      new Set(finance.data.items.map((item) => item.semester).filter(Boolean)),
-    ).sort();
-  }, [finance.data]);
-
-  const activeSemester =
-    selectedSemester !== 'ALL' && semesters.includes(selectedSemester)
-      ? selectedSemester
-      : 'ALL';
-
-  const displayedItems = useMemo(() => {
-    if (!finance.data) return [];
-    if (activeSemester === 'ALL') return finance.data.items;
-    return finance.data.items.filter((item) => item.semester === activeSemester);
-  }, [finance.data, activeSemester]);
-
-  const displayedSummary = useMemo(() => {
-    if (!finance.data) {
-      return { totalAmount: 0, paidAmount: 0, remainingDebt: 0 };
-    }
-    if (activeSemester === 'ALL') return finance.data.summary;
-    return {
-      totalAmount: displayedItems.reduce((s, i) => s + i.amount, 0),
-      paidAmount: displayedItems.reduce((s, i) => s + i.paidAmount, 0),
-      remainingDebt: displayedItems.reduce((s, i) => s + i.remainingAmount, 0),
-    };
-  }, [finance.data, activeSemester, displayedItems]);
-
   const handleLookup = (id: string) => {
     setEditing(false);
     setUpdateMsg(null);
     setUpdateErr(null);
-    setSelectedSemester('ALL');
+    setCourseErr(null);
+    setEditingCourseId(null);
+    setCourseSemesterFilter('ALL');
+    setCourseStatusFilter('ALL');
     const normalized = id.trim().toUpperCase();
     if (normalized === activeId) {
       void refresh();
     } else {
       setActiveId(normalized);
     }
+  };
+
+  const courseSemesters = useMemo(() => {
+    if (!learning.data) return [];
+    return Array.from(
+      new Set(learning.data.courses.map((c) => c.semester).filter(Boolean)),
+    ).sort();
+  }, [learning.data]);
+
+  const effectiveCourseSemester =
+    courseSemesterFilter !== 'ALL' &&
+    courseSemesters.includes(courseSemesterFilter)
+      ? courseSemesterFilter
+      : 'ALL';
+
+  const filteredCourses = useMemo(() => {
+    if (!learning.data) return [];
+    return learning.data.courses.filter((c) => {
+      if (
+        effectiveCourseSemester !== 'ALL' &&
+        c.semester !== effectiveCourseSemester
+      ) {
+        return false;
+      }
+      if (courseStatusFilter !== 'ALL' && c.status !== courseStatusFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [learning.data, effectiveCourseSemester, courseStatusFilter]);
+
+  const handleResetPassword = async () => {
+    if (!student) return;
+    setResettingPwd(true);
+    setUpdateMsg(null);
+    setUpdateErr(null);
+    try {
+      const res = await portalApi.resetStudentPassword(student.studentId);
+      setUpdateMsg(res.message);
+    } catch (err) {
+      setUpdateErr(
+        err instanceof Error ? err.message : t('home.resetPwdError'),
+      );
+    } finally {
+      setResettingPwd(false);
+    }
+  };
+
+  const handleAddCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!student) return;
+    setCourseErr(null);
+    const parsedScore =
+      newCourseScore.trim() === '' ? null : Number(newCourseScore);
+    if (
+      parsedScore !== null &&
+      (Number.isNaN(parsedScore) || parsedScore < 0 || parsedScore > 10)
+    ) {
+      setCourseErr(t('home.invalidScore'));
+      return;
+    }
+    setAddingCourse(true);
+    try {
+      await portalApi.addLearningRecord(student.studentId, {
+        courseCode: newCourseCode.trim().toUpperCase(),
+        courseName: newCourseName.trim(),
+        credits: Number(newCourseCredits) || 3,
+        semester: newCourseSemester.trim(),
+        score: parsedScore,
+      });
+      setNewCourseCode('');
+      setNewCourseName('');
+      setNewCourseScore('');
+      setAddCourseOpen(false);
+      setUpdateMsg(t('home.courseAdded'));
+      await refresh();
+    } catch (err) {
+      setCourseErr(
+        err instanceof Error ? err.message : t('home.courseActionError'),
+      );
+    } finally {
+      setAddingCourse(false);
+    }
+  };
+
+  const startEditCourse = (course: CourseRecord) => {
+    setCourseErr(null);
+    setEditingCourseId(course.id);
+    setEditScore(course.score !== null ? String(course.score) : '');
+    setEditStatus(course.status);
+  };
+
+  const handleSaveCourseEdit = async (course: CourseRecord) => {
+    if (!student) return;
+    setCourseErr(null);
+    const parsedScore = editScore.trim() === '' ? null : Number(editScore);
+    if (
+      parsedScore !== null &&
+      (Number.isNaN(parsedScore) || parsedScore < 0 || parsedScore > 10)
+    ) {
+      setCourseErr(t('home.invalidScore'));
+      return;
+    }
+    setSavingCourse(true);
+    try {
+      const nextStatus =
+        parsedScore !== null
+          ? parsedScore >= 4
+            ? 'PASSED'
+            : 'FAILED'
+          : editStatus;
+      await portalApi.updateLearningRecord(student.studentId, course.id, {
+        score: parsedScore,
+        status: nextStatus,
+      });
+      setEditingCourseId(null);
+      setUpdateMsg(t('home.courseUpdated'));
+      await refresh();
+    } catch (err) {
+      setCourseErr(
+        err instanceof Error ? err.message : t('home.courseActionError'),
+      );
+    } finally {
+      setSavingCourse(false);
+    }
+  };
+
+  const handleDeleteCourse = async (recordId: number) => {
+    if (!student) return;
+    setCourseErr(null);
+    try {
+      await portalApi.deleteLearningRecord(student.studentId, recordId);
+      setUpdateMsg(t('home.courseDeleted'));
+      await refresh();
+    } catch (err) {
+      setCourseErr(
+        err instanceof Error ? err.message : t('home.courseActionError'),
+      );
+    }
+  };
+
+  const handleExportTranscript = () => {
+    if (!student || !learning.data) return;
+    const esc = (v: string | number | null | undefined) => {
+      const s = String(v ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const lines = [
+      [
+        t('fields.studentId'),
+        t('fields.fullName'),
+        t('fields.className'),
+        t('fields.major'),
+        t('fields.cohort'),
+        t('fields.gpa'),
+      ]
+        .map(esc)
+        .join(','),
+      [
+        student.studentId,
+        student.fullName,
+        student.className || '',
+        student.major,
+        student.cohort,
+        student.gpa.toFixed(2),
+      ]
+        .map(esc)
+        .join(','),
+      '',
+      [
+        t('home.courseCode'),
+        t('home.courseName'),
+        t('home.credits'),
+        t('fields.semester'),
+        t('home.score'),
+        t('fields.status'),
+      ]
+        .map(esc)
+        .join(','),
+      ...filteredCourses.map((c) =>
+        [
+          c.courseCode,
+          c.courseName,
+          c.credits,
+          c.semester,
+          c.score !== null ? c.score.toFixed(1) : '',
+          t(`courseStatus.${c.status}`),
+        ]
+          .map(esc)
+          .join(','),
+      ),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${student.studentId}-transcript.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const onSubmitUpdate = async (values: UpdateStudentFormValues) => {
@@ -211,28 +393,15 @@ export function HomePage() {
 
       {/* Lookup Bar */}
       <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-        <CardContent className="space-y-3 pt-5">
+        <CardContent className="pt-5">
           <StudentLookupForm
             initialStudentId={activeId}
             onSubmitStudentId={handleLookup}
           />
-          {updateMsg && (
-            <Alert className="flex items-center justify-between rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <AlertDescription>{updateMsg}</AlertDescription>
-              </div>
-              <button
-                type="button"
-                onClick={() => setUpdateMsg(null)}
-                className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </Alert>
-          )}
         </CardContent>
       </Card>
+
+      <NoticePopup message={updateMsg} onClose={() => setUpdateMsg(null)} />
 
       {/* Layout 3: Sticky Profile Sidebar (300px) + Vertical Tables (1fr) */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -293,18 +462,12 @@ export function HomePage() {
                   </div>
                   <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 p-2.5">
                     <p className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <Wallet className="h-3.5 w-3.5 text-zinc-400" />
-                      {t('fields.remainingDebt')}
+                      <BookMarked className="h-3.5 w-3.5 text-zinc-400" />
+                      {t('home.completedCredits')}
                     </p>
-                    <p
-                      className={`mt-1 truncate text-sm font-bold tabular-nums ${
-                        (finance.data?.summary.remainingDebt ?? 0) > 0
-                          ? 'text-rose-600'
-                          : 'text-emerald-700'
-                      }`}
-                    >
-                      {finance.data
-                        ? formatVnd(finance.data.summary.remainingDebt)
+                    <p className="mt-1 truncate text-base font-bold tabular-nums text-zinc-900">
+                      {learning.data
+                        ? `${learning.data.summary.completedCredits} ${t('home.creditsUnit')}`
                         : '—'}
                     </p>
                   </div>
@@ -342,29 +505,42 @@ export function HomePage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  variant={editing ? 'secondary' : 'outline'}
-                  size="sm"
-                  className="w-full gap-1.5 rounded-xl bg-white"
-                  onClick={() => {
-                    setEditing((v) => !v);
-                    setUpdateMsg(null);
-                    setUpdateErr(null);
-                  }}
-                >
-                  {editing ? (
-                    <>
-                      <X className="h-3.5 w-3.5" />
-                      {t('home.closeEdit')}
-                    </>
-                  ) : (
-                    <>
-                      <Pencil className="h-3.5 w-3.5" />
-                      {t('home.editTraining')}
-                    </>
-                  )}
-                </Button>
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={resettingPwd}
+                    className="w-full gap-1.5 rounded-xl bg-white text-xs"
+                    onClick={() => void handleResetPassword()}
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    {resettingPwd ? t('common.saving') : t('home.resetPwd')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={editing ? 'secondary' : 'outline'}
+                    size="sm"
+                    className="w-full gap-1.5 rounded-xl bg-white"
+                    onClick={() => {
+                      setEditing((v) => !v);
+                      setUpdateMsg(null);
+                      setUpdateErr(null);
+                    }}
+                  >
+                    {editing ? (
+                      <>
+                        <X className="h-3.5 w-3.5" />
+                        {t('home.closeEdit')}
+                      </>
+                    ) : (
+                      <>
+                        <Pencil className="h-3.5 w-3.5" />
+                        {t('home.editTraining')}
+                      </>
+                    )}
+                  </Button>
+                </div>
               </>
             )}
           </CardContent>
@@ -501,7 +677,7 @@ export function HomePage() {
 
           {/* 1. Learning Records Table */}
           <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <CardHeader className="pb-3">
+            <CardHeader className="space-y-3 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
@@ -518,19 +694,178 @@ export function HomePage() {
                     </strong>
                   </CardDescription>
                 </div>
-                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                  {t('home.coursesCount', { count: learning.data?.courses.length ?? 0 })}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+                    {t('home.coursesCount', { count: filteredCourses.length })}
+                  </span>
+                  {student && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 gap-1.5 rounded-xl bg-white text-xs"
+                        disabled={!learning.data || filteredCourses.length === 0}
+                        onClick={handleExportTranscript}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        {t('home.exportTranscript')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 gap-1.5 rounded-xl bg-zinc-900 text-xs text-white hover:bg-zinc-800"
+                        onClick={() => {
+                          setCourseErr(null);
+                          setAddCourseOpen((v) => !v);
+                        }}
+                      >
+                        {addCourseOpen ? (
+                          <X className="h-3.5 w-3.5" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5" />
+                        )}
+                        {addCourseOpen ? t('common.close') : t('home.addCourse')}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
+
+              {learning.data && learning.data.courses.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['ALL', 'PASSED', 'IN_PROGRESS', 'FAILED'] as const).map(
+                      (st) => {
+                        const active = courseStatusFilter === st;
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => setCourseStatusFilter(st)}
+                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                              active
+                                ? 'bg-zinc-900 text-white'
+                                : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                            }`}
+                          >
+                            {st === 'ALL'
+                              ? t('common.all')
+                              : t(`courseStatus.${st}`)}
+                          </button>
+                        );
+                      },
+                    )}
+                  </div>
+
+                  {courseSemesters.length > 0 && (
+                    <select
+                      aria-label={t('fields.semester')}
+                      value={effectiveCourseSemester}
+                      onChange={(e) => setCourseSemesterFilter(e.target.value)}
+                      className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+                    >
+                      <option value="ALL">
+                        {t('common.allSemesters')} ({courseSemesters.length})
+                      </option>
+                      {courseSemesters.map((sem) => (
+                        <option key={sem} value={sem}>
+                          {sem}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
             </CardHeader>
-            <CardContent className="pt-0">
+            <CardContent className="space-y-3 pt-0">
+              {courseErr && (
+                <Alert variant="destructive" className="rounded-xl">
+                  <AlertDescription>{courseErr}</AlertDescription>
+                </Alert>
+              )}
+
+              {addCourseOpen && student && (
+                <form
+                  onSubmit={(e) => void handleAddCourse(e)}
+                  className="grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50/30 p-3.5 sm:grid-cols-2 lg:grid-cols-6"
+                >
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('home.courseCode')}</Label>
+                    <Input
+                      required
+                      className="h-8 rounded-lg bg-white text-xs"
+                      placeholder="INT1340"
+                      value={newCourseCode}
+                      onChange={(e) => setNewCourseCode(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1 lg:col-span-2">
+                    <Label className="text-[11px]">{t('home.courseName')}</Label>
+                    <Input
+                      required
+                      className="h-8 rounded-lg bg-white text-xs"
+                      value={newCourseName}
+                      onChange={(e) => setNewCourseName(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('home.credits')}</Label>
+                    <Input
+                      required
+                      type="number"
+                      min={1}
+                      max={15}
+                      className="h-8 rounded-lg bg-white text-xs"
+                      value={newCourseCredits}
+                      onChange={(e) =>
+                        setNewCourseCredits(Number(e.target.value))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('fields.semester')}</Label>
+                    <Input
+                      required
+                      className="h-8 rounded-lg bg-white text-xs"
+                      placeholder="HK1 2025-2026"
+                      value={newCourseSemester}
+                      onChange={(e) => setNewCourseSemester(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">{t('home.score')}</Label>
+                    <div className="flex gap-1.5">
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={10}
+                        placeholder="0-10"
+                        className="h-8 rounded-lg bg-white text-xs"
+                        value={newCourseScore}
+                        onChange={(e) => setNewCourseScore(e.target.value)}
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={addingCourse}
+                        className="h-8 shrink-0 rounded-lg bg-zinc-900 px-3 text-xs text-white hover:bg-zinc-800"
+                      >
+                        {addingCourse ? t('common.saving') : t('common.save')}
+                      </Button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
               {learning.loading ? (
                 <div className="h-24 animate-pulse rounded-xl bg-zinc-100" />
               ) : learning.error ? (
                 <Alert variant="destructive" className="rounded-xl">
                   <AlertDescription>{learning.error}</AlertDescription>
                 </Alert>
-              ) : !learning.data || learning.data.courses.length === 0 ? (
+              ) : !learning.data || filteredCourses.length === 0 ? (
                 <p className="py-6 text-center text-sm text-zinc-500">
                   {t('home.noLearning')}
                 </p>
@@ -539,197 +874,153 @@ export function HomePage() {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-zinc-50/70">
-                        <TableHead className="w-28">{t('home.courseCode')}</TableHead>
+                        <TableHead className="w-24">{t('home.courseCode')}</TableHead>
                         <TableHead>{t('home.courseName')}</TableHead>
                         <TableHead className="text-center">{t('home.credits')}</TableHead>
                         <TableHead>{t('fields.semester')}</TableHead>
-                        <TableHead className="pr-6 text-right">{t('home.score')}</TableHead>
+                        <TableHead className="text-right">{t('home.score')}</TableHead>
                         <TableHead className="text-center">
                           {t('fields.status')}
+                        </TableHead>
+                        <TableHead className="w-24 text-center">
+                          {t('common.actions')}
                         </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {learning.data.courses.map((course) => (
-                        <TableRow
-                          key={course.id}
-                          className="text-xs hover:bg-zinc-50/50"
-                        >
-                          <TableCell>
-                            <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-semibold text-zinc-700">
-                              {course.courseCode}
-                            </span>
-                          </TableCell>
-                          <TableCell className="font-medium text-zinc-900">
-                            {course.courseName}
-                          </TableCell>
-                          <TableCell className="text-center tabular-nums text-zinc-600">
-                            {course.credits}
-                          </TableCell>
-                          <TableCell className="text-zinc-500">
-                            {course.semester}
-                          </TableCell>
-                          <TableCell className="pr-6 text-right font-bold tabular-nums text-zinc-900">
-                            {course.score !== null
-                              ? course.score.toFixed(1)
-                              : '—'}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                                course.status === 'PASSED'
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-amber-50 text-amber-700'
-                              }`}
-                            >
-                              {course.status === 'PASSED' ? (
-                                <CheckCircle2 className="h-3 w-3" />
-                              ) : (
-                                <Clock className="h-3 w-3" />
-                              )}
-                              {t(`status.${course.status}`)}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* 2. Tuition & Debt Details */}
-          <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-            <CardHeader className="space-y-3 pb-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-zinc-500" />
-                  <div>
-                    <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
-                      {t('home.tuitionTitle')}
-                    </CardTitle>
-                    <CardDescription className="text-xs text-zinc-500">
-                      {t('home.tuitionSubtitle')}
-                    </CardDescription>
-                  </div>
-                </div>
-
-                {semesters.length > 0 && (
-                  <select
-                    aria-label={t('fields.semester')}
-                    value={activeSemester}
-                    onChange={(e) => setSelectedSemester(e.target.value)}
-                    className="h-8 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 outline-none focus:border-indigo-500"
-                  >
-                    <option value="ALL">
-                      {t('common.allSemesters')} ({semesters.length})
-                    </option>
-                    {semesters.map((sem) => (
-                      <option key={sem} value={sem}>
-                        {sem}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {finance.data && (
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">{t('fields.totalMustPay')}</p>
-                    <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-900">
-                      {formatVnd(displayedSummary.totalAmount)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">{t('fields.paidAmount')}</p>
-                    <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
-                      {formatVnd(displayedSummary.paidAmount)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
-                    <p className="text-[11px] text-zinc-500">{t('fields.remainingDebt')}</p>
-                    <p
-                      className={`mt-0.5 text-sm font-bold tabular-nums ${
-                        displayedSummary.remainingDebt > 0
-                          ? 'text-rose-600'
-                          : 'text-emerald-700'
-                      }`}
-                    >
-                      {formatVnd(displayedSummary.remainingDebt)}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </CardHeader>
-
-            <CardContent className="pt-0">
-              {finance.loading ? (
-                <div className="h-24 animate-pulse rounded-xl bg-zinc-100" />
-              ) : finance.error ? (
-                <Alert variant="destructive" className="rounded-xl">
-                  <AlertDescription>{finance.error}</AlertDescription>
-                </Alert>
-              ) : displayedItems.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-8 text-center text-sm text-zinc-500">
-                  <Wallet className="mb-2 h-7 w-7 text-zinc-300" />
-                  {t('home.noTuition')}
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-xl border border-zinc-200/70">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-zinc-50/70">
-                        <TableHead>{t('home.feeItemCol')}</TableHead>
-                        <TableHead>{t('fields.dueDate')}</TableHead>
-                        <TableHead className="text-right">{t('fields.totalAmount')}</TableHead>
-                        <TableHead className="pr-6 text-right">
-                          {t('fields.remainingDebt')}
-                        </TableHead>
-                        <TableHead className="text-center">
-                          {t('fields.status')}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {displayedItems.map((item) => (
-                        <TableRow
-                          key={item.feeId}
-                          className="text-xs hover:bg-zinc-50/50"
-                        >
-                          <TableCell>
-                            <div className="font-medium text-zinc-900">
-                              {item.title}
-                            </div>
-                            <div className="mt-0.5 text-[11px] text-zinc-500">
-                              {item.feeId} · {item.semester}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-zinc-500">
-                            {item.dueDate}
-                          </TableCell>
-                          <TableCell className="text-right whitespace-nowrap tabular-nums text-zinc-600">
-                            {formatVnd(item.amount)}
-                          </TableCell>
-                          <TableCell
-                            className={`pr-6 text-right font-semibold whitespace-nowrap tabular-nums ${
-                              item.remainingAmount > 0
-                                ? 'text-rose-600'
-                                : 'text-zinc-900'
-                            }`}
+                      {filteredCourses.map((course) => {
+                        const isEditingRow = editingCourseId === course.id;
+                        return (
+                          <TableRow
+                            key={course.id}
+                            className="text-xs hover:bg-zinc-50/50"
                           >
-                            {formatVnd(item.remainingAmount)}
-                          </TableCell>
-                          <TableCell className="text-center whitespace-nowrap">
-                            <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionBadgeMap[item.status].className}`}
-                            >
-                              {t(`status.${item.status}`)}
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                            <TableCell>
+                              <span className="rounded-md bg-zinc-100 px-2 py-0.5 font-semibold text-zinc-700">
+                                {course.courseCode}
+                              </span>
+                            </TableCell>
+                            <TableCell className="font-medium text-zinc-900">
+                              {course.courseName}
+                            </TableCell>
+                            <TableCell className="text-center tabular-nums text-zinc-600">
+                              {course.credits}
+                            </TableCell>
+                            <TableCell className="text-zinc-500">
+                              {course.semester}
+                            </TableCell>
+                            <TableCell className="text-right font-bold tabular-nums text-zinc-900">
+                              {isEditingRow ? (
+                                <Input
+                                  type="number"
+                                  step="0.1"
+                                  min={0}
+                                  max={10}
+                                  className="ml-auto h-7 w-16 rounded-lg bg-white text-right text-xs"
+                                  value={editScore}
+                                  onChange={(e) => setEditScore(e.target.value)}
+                                />
+                              ) : course.score !== null ? (
+                                course.score.toFixed(1)
+                              ) : (
+                                '—'
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {isEditingRow ? (
+                                <select
+                                  aria-label={t('fields.status')}
+                                  value={editStatus}
+                                  onChange={(e) =>
+                                    setEditStatus(
+                                      e.target.value as
+                                        | 'PASSED'
+                                        | 'IN_PROGRESS'
+                                        | 'FAILED',
+                                    )
+                                  }
+                                  className="h-7 rounded-lg border border-zinc-200 bg-white px-2 text-[11px]"
+                                >
+                                  <option value="IN_PROGRESS">
+                                    {t('courseStatus.IN_PROGRESS')}
+                                  </option>
+                                  <option value="PASSED">
+                                    {t('courseStatus.PASSED')}
+                                  </option>
+                                  <option value="FAILED">
+                                    {t('courseStatus.FAILED')}
+                                  </option>
+                                </select>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                                    course.status === 'PASSED'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : course.status === 'FAILED'
+                                        ? 'bg-rose-50 text-rose-700'
+                                        : 'bg-amber-50 text-amber-700'
+                                  }`}
+                                >
+                                  {course.status === 'PASSED' ? (
+                                    <CheckCircle2 className="h-3 w-3" />
+                                  ) : course.status === 'FAILED' ? (
+                                    <AlertCircle className="h-3 w-3" />
+                                  ) : (
+                                    <Clock className="h-3 w-3" />
+                                  )}
+                                  {t(`courseStatus.${course.status}`)}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {isEditingRow ? (
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={savingCourse}
+                                    onClick={() =>
+                                      void handleSaveCourseEdit(course)
+                                    }
+                                    className="rounded-lg bg-emerald-600 p-1 text-white hover:bg-emerald-700"
+                                    title={t('common.save')}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingCourseId(null)}
+                                    className="rounded-lg border border-zinc-200 bg-white p-1 text-zinc-600 hover:bg-zinc-100"
+                                    title={t('common.cancel')}
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditCourse(course)}
+                                    className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                                    title={t('home.editCourseScore')}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void handleDeleteCourse(course.id)
+                                    }
+                                    className="rounded-lg p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                                    title={t('home.deleteCourse')}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>

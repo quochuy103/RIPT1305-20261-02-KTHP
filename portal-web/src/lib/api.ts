@@ -145,6 +145,60 @@ export const portalApi = {
       },
     ),
 
+  addLearningRecord: (
+    studentId: string,
+    payload: {
+      courseCode: string;
+      courseName: string;
+      credits: number;
+      semester: string;
+      score?: number | null;
+      status?: 'PASSED' | 'IN_PROGRESS' | 'FAILED';
+    },
+  ) =>
+    requestBff(
+      `/academic/students/${encodeURIComponent(studentId.trim().toUpperCase())}/learning`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updateLearningRecord: (
+    studentId: string,
+    recordId: number,
+    payload: {
+      courseName?: string;
+      credits?: number;
+      semester?: string;
+      score?: number | null;
+      status?: 'PASSED' | 'IN_PROGRESS' | 'FAILED';
+    },
+  ) =>
+    requestBff(
+      `/academic/students/${encodeURIComponent(studentId.trim().toUpperCase())}/learning/${recordId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteLearningRecord: (studentId: string, recordId: number) =>
+    requestBff<{ deleted: true; id: number }>(
+      `/academic/students/${encodeURIComponent(studentId.trim().toUpperCase())}/learning/${recordId}`,
+      {
+        method: 'DELETE',
+      },
+    ),
+
+  resetStudentPassword: (studentId: string) =>
+    requestBff<{ message: string; email: string }>(
+      `/auth/students/${encodeURIComponent(studentId.trim().toUpperCase())}/reset-password`,
+      {
+        method: 'POST',
+      },
+    ),
+
   getAllTuitions: (filters?: { studentId?: string; status?: string }) => {
     const params = new URLSearchParams();
     if (filters?.studentId?.trim()) {

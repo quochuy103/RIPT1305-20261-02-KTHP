@@ -113,10 +113,16 @@ export function StudentLearningCard({
                         <CheckCircle2 className="h-3 w-3" />
                         {course.score?.toFixed(1)}
                       </span>
+                    ) : course.status === 'FAILED' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">
+                        <AlertCircle className="h-3 w-3" />
+                        {t('courseStatus.FAILED')}
+                        {course.score !== null ? ` (${course.score.toFixed(1)})` : ''}
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
                         <Clock className="h-3 w-3" />
-                        {t('status.IN_PROGRESS')}
+                        {t('courseStatus.IN_PROGRESS')}
                       </span>
                     )}
                   </div>

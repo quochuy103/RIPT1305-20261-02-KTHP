@@ -64,8 +64,13 @@
     "PENDING": "Chờ thanh toán",
     "FAILED": "Thất bại",
     "EXPIRED": "Hết hạn",
-    "PASSED": "Đạt",
+    "PASSED": "Hoàn thành",
     "IN_PROGRESS": "Đang học"
+  },
+  "courseStatus": {
+    "PASSED": "Hoàn thành",
+    "IN_PROGRESS": "Đang học",
+    "FAILED": "Trượt môn"
   },
   "fields": {
     "studentId": "Mã sinh viên",
@@ -93,7 +98,7 @@
   },
   "home": {
     "title": "Tra cứu & Cập nhật đào tạo",
-    "subtitle": "Tìm kiếm hồ sơ sinh viên, kết quả học tập và tình trạng công nợ",
+    "subtitle": "Tìm kiếm hồ sơ sinh viên, kết quả học tập và quản lý học phần",
     "editTraining": "Cập nhật đào tạo",
     "closeEdit": "Đóng form cập nhật",
     "editTitle": "Cập nhật hồ sơ đào tạo: {{studentId}}",
@@ -110,7 +115,18 @@
     "score": "Điểm",
     "feeItemCol": "Khoản thu",
     "noLearning": "Chưa có dữ liệu học phần.",
-    "noTuition": "Chưa có khoản thu nào."
+    "noTuition": "Chưa có khoản thu nào.",
+    "resetPwd": "Reset mật khẩu (123456)",
+    "resetPwdError": "Không thể đặt lại mật khẩu.",
+    "exportTranscript": "Xuất bảng điểm",
+    "addCourse": "Thêm học phần",
+    "editCourseScore": "Nhập / Sửa điểm",
+    "deleteCourse": "Xóa học phần",
+    "invalidScore": "Điểm phải nằm trong khoảng 0 đến 10.",
+    "courseAdded": "Đã thêm học phần mới và cập nhật GPA.",
+    "courseUpdated": "Đã cập nhật điểm/trạng thái học phần và GPA.",
+    "courseDeleted": "Đã xóa học phần và cập nhật GPA.",
+    "courseActionError": "Thao tác học phần thất bại."
   },
   "students": {
     "title": "Danh sách sinh viên",

@@ -43,7 +43,7 @@ export interface CourseRecord {
   credits: number;
   semester: string;
   score: number | null;
-  status: 'PASSED' | 'IN_PROGRESS';
+  status: 'PASSED' | 'IN_PROGRESS' | 'FAILED';
 }
 
 export interface LearningRecordsResponse {

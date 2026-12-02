@@ -1,77 +1,96 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleDestroy,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
-import type { AuthUser, JwtPayload } from './auth.types';
+import * as mysql from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
+import type { AuthUser, JwtPayload, UserRole } from './auth.types';
 
-interface DemoAccount extends AuthUser {
-  password: string;
+interface UserRow extends RowDataPacket {
+  id: number;
+  email: string;
+  passwordHash: string;
+  fullName: string;
+  role: UserRole;
+  studentId: string | null;
+  isActive: number;
 }
 
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    username: 'SV001',
-    password: '123456',
-    fullName: 'Nguyễn Văn An',
-    role: 'STUDENT',
-    studentId: 'SV001',
-  },
-  {
-    username: 'SV002',
-    password: '123456',
-    fullName: 'Trần Thị Bình',
-    role: 'STUDENT',
-    studentId: 'SV002',
-  },
-  {
-    username: 'SV003',
-    password: '123456',
-    fullName: 'Lê Hoàng Cường',
-    role: 'STUDENT',
-    studentId: 'SV003',
-  },
-  {
-    username: 'SV004',
-    password: '123456',
-    fullName: 'Phạm Minh Dung',
-    role: 'STUDENT',
-    studentId: 'SV004',
-  },
-  {
-    username: 'SV005',
-    password: '123456',
-    fullName: 'Hoàng Gia Huy',
-    role: 'STUDENT',
-    studentId: 'SV005',
-  },
-  {
-    username: 'daotao',
-    password: '123456',
-    fullName: 'Cán bộ Phòng Đào tạo',
-    role: 'STAFF',
-  },
-];
+const PTIT_EMAIL_REGEX = /^[^@\s]+@ptit\.stu\.edu\.vn$/i;
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleDestroy {
   private readonly jwtSecret =
     process.env.JWT_SECRET || 'btl-topic04-jwt-secret';
   private readonly jwtExpiresIn = process.env.JWT_EXPIRES_IN || '30m';
 
-  login(usernameRaw: string, passwordRaw: string) {
-    const username = (usernameRaw || '').trim();
+  private readonly pool = mysql.createPool({
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD ?? '103206',
+    database: process.env.DB_NAME || 'academic_db',
+    waitForConnections: true,
+    connectionLimit: 10,
+  });
+
+  async onModuleDestroy() {
+    await this.pool.end();
+  }
+
+  hashPassword(password: string): string {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
+  }
+
+  verifyPassword(password: string, storedHash: string): boolean {
+    const parts = storedHash.split('$');
+    if (parts.length !== 3 || parts[0] !== 'scrypt') {
+      return false;
+    }
+    const [, salt, originalHex] = parts;
+    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    const originalBuf = Buffer.from(originalHex, 'hex');
+    if (derivedBuf.length !== originalBuf.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(derivedBuf, originalBuf);
+  }
+
+  async login(emailRaw: string, passwordRaw: string) {
+    const email = (emailRaw || '').trim().toLowerCase();
     const password = (passwordRaw || '').trim();
 
-    const account = DEMO_ACCOUNTS.find(
-      (acc) => acc.username.toLowerCase() === username.toLowerCase(),
-    );
-
-    if (!account || account.password !== password) {
+    if (!PTIT_EMAIL_REGEX.test(email)) {
       throw new UnauthorizedException(
-        'Tên đăng nhập hoặc mật khẩu không chính xác.',
+        'Email đăng nhập phải đúng chuẩn ...@ptit.stu.edu.vn.',
       );
     }
 
+    const [rows] = await this.pool.query<UserRow[]>(
+      'SELECT id, email, passwordHash, fullName, role, studentId, isActive FROM users WHERE LOWER(email) = ? LIMIT 1',
+      [email],
+    );
+
+    const account = rows[0];
+    if (!account || !this.verifyPassword(password, account.passwordHash)) {
+      throw new UnauthorizedException(
+        'Email hoặc mật khẩu không chính xác.',
+      );
+    }
+
+    if (!account.isActive) {
+      throw new UnauthorizedException('Tài khoản hiện đang bị khóa.');
+    }
+
     const user: AuthUser = {
-      username: account.username,
+      sub: account.id,
+      email: account.email,
+      username: account.email,
       fullName: account.fullName,
       role: account.role,
       ...(account.studentId ? { studentId: account.studentId } : {}),
@@ -80,7 +99,7 @@ export class AuthService {
     const accessToken = jwt.sign(user, this.jwtSecret, {
       expiresIn: this.jwtExpiresIn as jwt.SignOptions['expiresIn'],
     });
-    const decoded = jwt.decode(accessToken) as JwtPayload;
+    const decoded = jwt.decode(accessToken) as unknown as JwtPayload;
     const expiresAt = decoded?.exp ? decoded.exp * 1000 : Date.now() + 1800_000;
 
     return {
@@ -90,11 +109,73 @@ export class AuthService {
     };
   }
 
+  async changePassword(
+    userId: number,
+    oldPasswordRaw: string,
+    newPasswordRaw: string,
+  ) {
+    const oldPassword = (oldPasswordRaw || '').trim();
+    const newPassword = (newPasswordRaw || '').trim();
+
+    const [rows] = await this.pool.query<UserRow[]>(
+      'SELECT id, passwordHash, isActive FROM users WHERE id = ? LIMIT 1',
+      [userId],
+    );
+    const account = rows[0];
+    if (!account || !account.isActive) {
+      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa.');
+    }
+
+    if (!this.verifyPassword(oldPassword, account.passwordHash)) {
+      throw new UnauthorizedException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    const nextHash = this.hashPassword(newPassword);
+    await this.pool.query('UPDATE users SET passwordHash = ? WHERE id = ?', [
+      nextHash,
+      userId,
+    ]);
+
+    return { message: 'Đổi mật khẩu thành công.' };
+  }
+
+  async createStudentUserIfMissing(
+    studentId: string,
+    fullName: string,
+    emailRaw?: string,
+  ): Promise<string | null> {
+    const normalizedId = studentId.trim().toUpperCase();
+    const candidateEmail =
+      emailRaw && PTIT_EMAIL_REGEX.test(emailRaw.trim())
+        ? emailRaw.trim().toLowerCase()
+        : `${normalizedId.toLowerCase()}@ptit.stu.edu.vn`;
+
+    const [existing] = await this.pool.query<UserRow[]>(
+      'SELECT id FROM users WHERE LOWER(email) = ? OR studentId = ? LIMIT 1',
+      [candidateEmail, normalizedId],
+    );
+    if (existing.length > 0) {
+      return null;
+    }
+
+    const defaultHash = this.hashPassword('123456');
+    await this.pool.query(
+      'INSERT INTO users (email, passwordHash, fullName, role, studentId, isActive) VALUES (?, ?, ?, ?, ?, 1)',
+      [candidateEmail, defaultHash, fullName.trim(), 'STUDENT', normalizedId],
+    );
+    return candidateEmail;
+  }
+
   verifyToken(token: string): AuthUser {
     try {
-      const decoded = jwt.verify(token, this.jwtSecret) as JwtPayload;
+      const decoded = jwt.verify(
+        token,
+        this.jwtSecret,
+      ) as unknown as JwtPayload;
       return {
-        username: decoded.username,
+        sub: decoded.sub,
+        email: decoded.email || decoded.username,
+        username: decoded.username || decoded.email,
         fullName: decoded.fullName,
         role: decoded.role,
         ...(decoded.studentId ? { studentId: decoded.studentId } : {}),

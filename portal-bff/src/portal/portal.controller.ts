@@ -12,13 +12,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, CurrentUser, Roles, RolesGuard } from '../auth/auth.guard';
+import { AuthService } from '../auth/auth.service';
 import type { AuthUser } from '../auth/auth.types';
 import { PortalService } from './portal.service';
 
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
 export class PortalController {
-  constructor(private readonly portalService: PortalService) {}
+  constructor(
+    private readonly portalService: PortalService,
+    private readonly authService: AuthService,
+  ) {}
 
   private assertStudentOwnership(user: AuthUser, studentId: string) {
     if (user.role === 'STUDENT' && user.studentId !== studentId) {
@@ -85,6 +89,18 @@ export class PortalController {
         body: JSON.stringify(body),
       },
     );
+    const created = result.data as {
+      studentId?: string;
+      fullName?: string;
+      email?: string;
+    };
+    if (created?.studentId && created?.fullName) {
+      await this.authService.createStudentUserIfMissing(
+        created.studentId,
+        created.fullName,
+        created.email,
+      );
+    }
     return result.data;
   }
 

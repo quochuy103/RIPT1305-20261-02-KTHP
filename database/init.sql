@@ -54,6 +54,28 @@ INSERT IGNORE INTO learning_records (id, studentId, courseCode, courseName, cred
   (7, 'SV004', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 7.5, 'PASSED'),
   (8, 'SV005', 'DAT1402', 'Học máy ứng dụng', 4, 'HK2 2024-2025', 8.9, 'PASSED');
 
+CREATE TABLE IF NOT EXISTS users (
+  id INT NOT NULL AUTO_INCREMENT,
+  email VARCHAR(120) NOT NULL,
+  passwordHash VARCHAR(255) NOT NULL,
+  fullName VARCHAR(120) NOT NULL,
+  role ENUM('STUDENT', 'STAFF') NOT NULL,
+  studentId VARCHAR(16) NULL,
+  isActive TINYINT(1) NOT NULL DEFAULT 1,
+  createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_studentId (studentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO users (email, passwordHash, fullName, role, studentId, isActive) VALUES
+  ('sv1@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Nguyễn Văn An', 'STUDENT', 'SV001', 1),
+  ('sv2@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Trần Thị Bình', 'STUDENT', 'SV002', 1),
+  ('sv3@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Lê Hoàng Cường', 'STUDENT', 'SV003', 1),
+  ('sv4@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Phạm Minh Dung', 'STUDENT', 'SV004', 1),
+  ('sv5@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Hoàng Gia Huy', 'STUDENT', 'SV005', 1),
+  ('daotao1@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Cán bộ Phòng Đào tạo', 'STAFF', NULL, 1);
+
 
 -- ---------------------------------------------------------
 -- 2. FINANCE DATABASE (finance-api :3002)

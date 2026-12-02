@@ -1,6 +1,8 @@
 export type UserRole = 'STUDENT' | 'STAFF';
 
 export interface AuthUser {
+  sub: number;
+  email: string;
   username: string;
   fullName: string;
   role: UserRole;

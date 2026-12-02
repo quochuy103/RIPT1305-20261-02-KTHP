@@ -79,12 +79,12 @@ const MOCK_TUITIONS: TuitionEntity[] = [
 
 const MOCK_PAYMENTS: PaymentTransactionEntity[] = [
   {
-    transactionId: 'TXN-DEMO-0001',
+    transactionId: 'TXN-260110-A001',
     studentId: 'SV001',
     feeId: 'FEE-2026-1',
     amount: 10000000,
     method: 'VIETQR',
-    transferContent: 'TXN-DEMO-0001 SV001 FEE-2026-1',
+    transferContent: 'TXN-260110-A001 SV001 FEE-2026-1',
     status: 'SUCCESS',
     expiresAt: '2026-01-10T10:05:00.000Z',
     gatewayRef: 'GW-8A91B2C3',
@@ -92,12 +92,12 @@ const MOCK_PAYMENTS: PaymentTransactionEntity[] = [
     completedAt: '2026-01-10T10:01:12.000Z',
   },
   {
-    transactionId: 'TXN-DEMO-0002',
+    transactionId: 'TXN-260112-B002',
     studentId: 'SV002',
     feeId: 'FEE-2026-3',
     amount: 13500000,
     method: 'VNPAY',
-    transferContent: 'TXN-DEMO-0002 SV002 FEE-2026-3',
+    transferContent: 'TXN-260112-B002 SV002 FEE-2026-3',
     status: 'SUCCESS',
     expiresAt: '2026-01-12T08:05:00.000Z',
     gatewayRef: 'GW-4F77E110',

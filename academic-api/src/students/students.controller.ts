@@ -1,15 +1,19 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
 } from '@nestjs/common';
+import { CreateLearningRecordDto } from './dto/create-learning-record.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
+import { UpdateLearningRecordDto } from './dto/update-learning-record.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { StudentsService } from './students.service';
 
@@ -53,5 +57,31 @@ export class StudentsController {
     @Body() dto: UpdateStudentDto,
   ) {
     return this.studentsService.update(studentId, dto);
+  }
+
+  @Post('students/:studentId/learning')
+  @HttpCode(HttpStatus.CREATED)
+  addLearningRecord(
+    @Param('studentId') studentId: string,
+    @Body() dto: CreateLearningRecordDto,
+  ) {
+    return this.studentsService.addLearningRecord(studentId, dto);
+  }
+
+  @Patch('students/:studentId/learning/:recordId')
+  updateLearningRecord(
+    @Param('studentId') studentId: string,
+    @Param('recordId', ParseIntPipe) recordId: number,
+    @Body() dto: UpdateLearningRecordDto,
+  ) {
+    return this.studentsService.updateLearningRecord(studentId, recordId, dto);
+  }
+
+  @Delete('students/:studentId/learning/:recordId')
+  deleteLearningRecord(
+    @Param('studentId') studentId: string,
+    @Param('recordId', ParseIntPipe) recordId: number,
+  ) {
+    return this.studentsService.deleteLearningRecord(studentId, recordId);
   }
 }

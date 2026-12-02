@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-export type CourseStatus = 'PASSED' | 'IN_PROGRESS';
+export type CourseStatus = 'PASSED' | 'IN_PROGRESS' | 'FAILED';
 
 @Entity('learning_records')
 export class LearningRecordEntity {

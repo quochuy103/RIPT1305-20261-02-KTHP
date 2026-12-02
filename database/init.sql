@@ -39,21 +39,77 @@ CREATE TABLE IF NOT EXISTS learning_records (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO students (studentId, fullName, email, major, className, cohort, gpa, academicStatus) VALUES
-  ('SV001', 'Nguyễn Văn An', 'an.n.v@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D22CQCN01-B', 'K18', 3.55, 'ACTIVE'),
-  ('SV002', 'Trần Thị Bình', 'binh.t.t@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D22CQHT01-B', 'K18', 3.82, 'ACTIVE'),
-  ('SV003', 'Lê Hoàng Cường', 'cuong.l.h@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT01-B', 'K17', 3.15, 'ACTIVE'),
-  ('SV004', 'Phạm Minh Dung', 'dung.p.m@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN02-B', 'K19', 2.95, 'RESERVED'),
-  ('SV005', 'Hoàng Gia Huy', 'huy.h.g@ptit.stu.edu.vn', 'Khoa học dữ liệu', 'D20CQKH01-B', 'K16', 3.68, 'GRADUATED');
+  ('SV001', 'Nguyễn Văn An', 'an.n.v@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D22CQCN01-B', 'K18', 3.40, 'ACTIVE'),
+  ('SV002', 'Trần Thị Bình', 'binh.t.t@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D22CQHT01-B', 'K18', 3.55, 'ACTIVE'),
+  ('SV003', 'Lê Hoàng Cường', 'cuong.l.h@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT01-B', 'K17', 2.86, 'ACTIVE'),
+  ('SV004', 'Phạm Minh Dung', 'dung.p.m@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN02-B', 'K19', 2.75, 'RESERVED'),
+  ('SV005', 'Hoàng Gia Huy', 'huy.h.g@ptit.stu.edu.vn', 'Khoa học dữ liệu', 'D20CQKH01-B', 'K16', 3.45, 'GRADUATED'),
+  ('SV006', 'Vũ Thị Lan', 'lan.v.t@ptit.stu.edu.vn', 'Công nghệ đa phương tiện', 'D22CQPT01-B', 'K18', 3.30, 'ACTIVE'),
+  ('SV007', 'Đặng Quốc Bảo', 'bao.d.q@ptit.stu.edu.vn', 'Khoa học máy tính', 'D22CQKH02-B', 'K18', 3.10, 'ACTIVE'),
+  ('SV008', 'Bùi Ngọc Mai', 'mai.b.n@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D23CQHT02-B', 'K19', 3.60, 'ACTIVE'),
+  ('SV009', 'Ngô Đức Thịnh', 'thinh.n.d@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT02-B', 'K17', 2.65, 'ACTIVE'),
+  ('SV010', 'Đinh Thảo Vy', 'vy.d.t@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN03-B', 'K19', 3.50, 'ACTIVE');
 
 INSERT IGNORE INTO learning_records (id, studentId, courseCode, courseName, credits, semester, score, status) VALUES
   (1, 'SV001', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
   (2, 'SV001', 'INT1340', 'Nhập môn Công nghệ phần mềm', 3, 'HK2 2024-2025', 8.7, 'PASSED'),
   (3, 'SV001', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 8.4, 'PASSED'),
-  (4, 'SV002', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
-  (5, 'SV002', 'INT1414', 'Phân tích thiết kế hệ thống thông tin', 3, 'HK2 2024-2025', 9.1, 'PASSED'),
-  (6, 'SV003', 'SEC1301', 'An toàn mạng máy tính', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
-  (7, 'SV004', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 7.5, 'PASSED'),
-  (8, 'SV005', 'DAT1402', 'Học máy ứng dụng', 4, 'HK2 2024-2025', 8.9, 'PASSED');
+  (4, 'SV001', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK1 2024-2025', 8.1, 'PASSED'),
+  (5, 'SV001', 'INT1332', 'Lập trình hướng đối tượng', 3, 'HK2 2024-2025', 8.8, 'PASSED'),
+
+  (6, 'SV002', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+  (7, 'SV002', 'INT1414', 'Phân tích thiết kế hệ thống thông tin', 3, 'HK2 2024-2025', 9.1, 'PASSED'),
+  (8, 'SV002', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 8.8, 'PASSED'),
+  (9, 'SV002', 'INT1341', 'Nhập môn trí tuệ nhân tạo', 3, 'HK2 2024-2025', 8.6, 'PASSED'),
+  (10, 'SV002', 'INT1336', 'Mạng máy tính', 3, 'HK1 2024-2025', 9.0, 'PASSED'),
+
+  (11, 'SV003', 'SEC1301', 'An toàn mạng máy tính', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+  (12, 'SV003', 'SEC1305', 'Mật mã học cơ sở', 3, 'HK2 2024-2025', 7.9, 'PASSED'),
+  (13, 'SV003', 'INT1336', 'Mạng máy tính', 3, 'HK1 2024-2025', 8.2, 'PASSED'),
+  (14, 'SV003', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 7.4, 'PASSED'),
+  (15, 'SV003', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 3.5, 'FAILED'),
+
+  (16, 'SV004', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 7.5, 'PASSED'),
+  (17, 'SV004', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 7.1, 'PASSED'),
+  (18, 'SV004', 'INT1332', 'Lập trình hướng đối tượng', 3, 'HK2 2024-2025', 6.8, 'PASSED'),
+  (19, 'SV004', 'BAS1201', 'Toán rời rạc 1', 3, 'HK1 2024-2025', 6.4, 'PASSED'),
+  (20, 'SV004', 'INT1340', 'Nhập môn Công nghệ phần mềm', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+
+  (21, 'SV005', 'DAT1402', 'Học máy ứng dụng', 4, 'HK2 2024-2025', 8.9, 'PASSED'),
+  (22, 'SV005', 'DAT1401', 'Khai phá dữ liệu', 3, 'HK1 2024-2025', 8.6, 'PASSED'),
+  (23, 'SV005', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 8.4, 'PASSED'),
+  (24, 'SV005', 'DAT1405', 'Xử lý dữ liệu lớn', 3, 'HK2 2024-2025', 8.7, 'PASSED'),
+  (25, 'SV005', 'INT1341', 'Nhập môn trí tuệ nhân tạo', 3, 'HK1 2024-2025', 8.5, 'PASSED'),
+
+  (26, 'SV006', 'MUL1301', 'Thiết kế đồ họa cơ bản', 3, 'HK1 2024-2025', 8.5, 'PASSED'),
+  (27, 'SV006', 'MUL1305', 'Xử lý ảnh số', 3, 'HK2 2024-2025', 8.1, 'PASSED'),
+  (28, 'SV006', 'INT1332', 'Lập trình hướng đối tượng', 3, 'HK1 2024-2025', 8.0, 'PASSED'),
+  (29, 'SV006', 'MUL1310', 'Thiết kế tương tác người máy', 3, 'HK2 2024-2025', 8.4, 'PASSED'),
+  (30, 'SV006', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+
+  (31, 'SV007', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK1 2024-2025', 8.3, 'PASSED'),
+  (32, 'SV007', 'INT1341', 'Nhập môn trí tuệ nhân tạo', 3, 'HK2 2024-2025', 7.9, 'PASSED'),
+  (33, 'SV007', 'INT1336', 'Mạng máy tính', 3, 'HK1 2024-2025', 7.5, 'PASSED'),
+  (34, 'SV007', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK2 2024-2025', 7.3, 'PASSED'),
+  (35, 'SV007', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+
+  (36, 'SV008', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 9.2, 'PASSED'),
+  (37, 'SV008', 'INT1414', 'Phân tích thiết kế hệ thống thông tin', 3, 'HK2 2024-2025', 8.9, 'PASSED'),
+  (38, 'SV008', 'INT1332', 'Lập trình hướng đối tượng', 3, 'HK1 2024-2025', 8.8, 'PASSED'),
+  (39, 'SV008', 'INT1340', 'Nhập môn Công nghệ phần mềm', 3, 'HK2 2024-2025', 9.1, 'PASSED'),
+  (40, 'SV008', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+
+  (41, 'SV009', 'SEC1305', 'Mật mã học cơ sở', 3, 'HK1 2024-2025', 7.2, 'PASSED'),
+  (42, 'SV009', 'INT1336', 'Mạng máy tính', 3, 'HK1 2024-2025', 7.8, 'PASSED'),
+  (43, 'SV009', 'SEC1301', 'An toàn mạng máy tính', 3, 'HK2 2024-2025', 7.5, 'PASSED'),
+  (44, 'SV009', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 3.2, 'FAILED'),
+  (45, 'SV009', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+
+  (46, 'SV010', 'INT1340', 'Nhập môn Công nghệ phần mềm', 3, 'HK1 2024-2025', 8.8, 'PASSED'),
+  (47, 'SV010', 'INT1332', 'Lập trình hướng đối tượng', 3, 'HK1 2024-2025', 8.6, 'PASSED'),
+  (48, 'SV010', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK2 2024-2025', 8.9, 'PASSED'),
+  (49, 'SV010', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 8.7, 'PASSED'),
+  (50, 'SV010', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS');
 
 CREATE TABLE IF NOT EXISTS users (
   id INT NOT NULL AUTO_INCREMENT,
@@ -75,6 +131,11 @@ INSERT IGNORE INTO users (email, passwordHash, fullName, role, studentId, isActi
   ('cuong.l.h@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Lê Hoàng Cường', 'STUDENT', 'SV003', 1),
   ('dung.p.m@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Phạm Minh Dung', 'STUDENT', 'SV004', 1),
   ('huy.h.g@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Hoàng Gia Huy', 'STUDENT', 'SV005', 1),
+  ('lan.v.t@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Vũ Thị Lan', 'STUDENT', 'SV006', 1),
+  ('bao.d.q@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đặng Quốc Bảo', 'STUDENT', 'SV007', 1),
+  ('mai.b.n@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Bùi Ngọc Mai', 'STUDENT', 'SV008', 1),
+  ('thinh.n.d@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Ngô Đức Thịnh', 'STUDENT', 'SV009', 1),
+  ('vy.d.t@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đinh Thảo Vy', 'STUDENT', 'SV010', 1),
   ('daotao1@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Cán bộ Phòng Đào tạo', 'STAFF', NULL, 1);
 
 
@@ -141,5 +202,5 @@ INSERT IGNORE INTO tuition_items (feeId, studentId, semester, title, amount, pai
   ('FEE-2026-7', 'SV005', 'HK2 2024-2025', 'Lệ phí xét tốt nghiệp & cấp bằng', 2000000, 2000000, '2025-06-15', 'PAID');
 
 INSERT IGNORE INTO payment_transactions (transactionId, studentId, feeId, amount, method, transferContent, status, expiresAt, gatewayRef, createdAt, completedAt) VALUES
-  ('TXN-DEMO-0001', 'SV001', 'FEE-2026-1', 10000000, 'VIETQR', 'TXN-DEMO-0001 SV001 FEE-2026-1', 'SUCCESS', '2026-01-10T10:05:00.000Z', 'GW-8A91B2C3', '2026-01-10T10:00:00.000Z', '2026-01-10T10:01:12.000Z'),
-  ('TXN-DEMO-0002', 'SV002', 'FEE-2026-3', 13500000, 'VNPAY', 'TXN-DEMO-0002 SV002 FEE-2026-3', 'SUCCESS', '2026-01-12T08:05:00.000Z', 'GW-4F77E110', '2026-01-12T08:00:00.000Z', '2026-01-12T08:00:45.000Z');
+  ('TXN-260110-A001', 'SV001', 'FEE-2026-1', 10000000, 'VIETQR', 'TXN-260110-A001 SV001 FEE-2026-1', 'SUCCESS', '2026-01-10T10:05:00.000Z', 'GW-8A91B2C3', '2026-01-10T10:00:00.000Z', '2026-01-10T10:01:12.000Z'),
+  ('TXN-260112-B002', 'SV002', 'FEE-2026-3', 13500000, 'VNPAY', 'TXN-260112-B002 SV002 FEE-2026-3', 'SUCCESS', '2026-01-12T08:05:00.000Z', 'GW-4F77E110', '2026-01-12T08:00:00.000Z', '2026-01-12T08:00:45.000Z');

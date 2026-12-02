@@ -27,4 +27,7 @@ export class StudentEntity {
 
   @Column({ type: 'varchar', length: 20, default: 'ACTIVE' })
   academicStatus!: AcademicStatus;
+
+  @Column({ type: 'mediumtext', nullable: true })
+  avatarUrl?: string | null;
 }

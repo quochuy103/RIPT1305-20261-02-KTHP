@@ -265,4 +265,27 @@ export class StudentsService {
     await this.recalculateGpa(student);
     return { deleted: true, id: recordId };
   }
+
+  async updateAvatar(
+    rawId: string,
+    avatarUrl: string | null,
+  ): Promise<StudentEntity> {
+    const student = await this.findOne(rawId);
+    if (
+      avatarUrl !== null &&
+      typeof avatarUrl === 'string' &&
+      avatarUrl.length > 0 &&
+      !avatarUrl.startsWith('data:image/') &&
+      !avatarUrl.startsWith('http://') &&
+      !avatarUrl.startsWith('https://')
+    ) {
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        message: 'Định dạng ảnh đại diện không hợp lệ.',
+      });
+    }
+    student.avatarUrl = avatarUrl && avatarUrl.trim() ? avatarUrl.trim() : null;
+    return this.studentRepo.save(student);
+  }
 }

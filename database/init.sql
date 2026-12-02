@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS students (
   cohort VARCHAR(20) NOT NULL,
   gpa FLOAT NOT NULL,
   academicStatus VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  avatarUrl MEDIUMTEXT NULL,
   PRIMARY KEY (studentId),
   UNIQUE KEY uq_students_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

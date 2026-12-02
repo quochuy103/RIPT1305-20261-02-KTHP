@@ -153,6 +153,27 @@ export class PortalController {
     return result.data;
   }
 
+  @Patch('academic/students/:studentId/avatar')
+  @Roles('STUDENT', 'STAFF')
+  async updateStudentAvatar(
+    @Param('studentId') studentId: string,
+    @Body() body: { avatarUrl?: string | null },
+    @CurrentUser() user: AuthUser,
+  ) {
+    const validId = this.portalService.validateStudentId(studentId);
+    this.assertStudentOwnership(user, validId);
+    const result = await this.portalService.forwardRequest(
+      'Academic API',
+      'academic',
+      `/students/${encodeURIComponent(validId)}/avatar`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ avatarUrl: body?.avatarUrl ?? null }),
+      },
+    );
+    return result.data;
+  }
+
   @Post('academic/students/:studentId/learning')
   @Roles('STAFF')
   @HttpCode(HttpStatus.CREATED)

@@ -59,6 +59,17 @@ export class StudentsController {
     return this.studentsService.update(studentId, dto);
   }
 
+  @Patch('students/:studentId/avatar')
+  updateAvatar(
+    @Param('studentId') studentId: string,
+    @Body() body: { avatarUrl?: string | null },
+  ) {
+    return this.studentsService.updateAvatar(
+      studentId,
+      body?.avatarUrl ?? null,
+    );
+  }
+
   @Post('students/:studentId/learning')
   @HttpCode(HttpStatus.CREATED)
   addLearningRecord(

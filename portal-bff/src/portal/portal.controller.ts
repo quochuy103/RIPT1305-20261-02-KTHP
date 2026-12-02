@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Query,
@@ -149,6 +151,72 @@ export class PortalController {
       },
     );
     return result.data;
+  }
+
+  @Post('academic/students/:studentId/learning')
+  @Roles('STAFF')
+  @HttpCode(HttpStatus.CREATED)
+  async addLearningRecord(
+    @Param('studentId') studentId: string,
+    @Body() body: unknown,
+  ) {
+    const validId = this.portalService.validateStudentId(studentId);
+    const result = await this.portalService.forwardRequest(
+      'Academic API',
+      'academic',
+      `/students/${encodeURIComponent(validId)}/learning`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    );
+    return result.data;
+  }
+
+  @Patch('academic/students/:studentId/learning/:recordId')
+  @Roles('STAFF')
+  async updateLearningRecord(
+    @Param('studentId') studentId: string,
+    @Param('recordId', ParseIntPipe) recordId: number,
+    @Body() body: unknown,
+  ) {
+    const validId = this.portalService.validateStudentId(studentId);
+    const result = await this.portalService.forwardRequest(
+      'Academic API',
+      'academic',
+      `/students/${encodeURIComponent(validId)}/learning/${recordId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      },
+    );
+    return result.data;
+  }
+
+  @Delete('academic/students/:studentId/learning/:recordId')
+  @Roles('STAFF')
+  async deleteLearningRecord(
+    @Param('studentId') studentId: string,
+    @Param('recordId', ParseIntPipe) recordId: number,
+  ) {
+    const validId = this.portalService.validateStudentId(studentId);
+    const result = await this.portalService.forwardRequest(
+      'Academic API',
+      'academic',
+      `/students/${encodeURIComponent(validId)}/learning/${recordId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    return result.data;
+  }
+
+  @Post('auth/students/:studentId/reset-password')
+  @Roles('STAFF')
+  @HttpCode(HttpStatus.OK)
+  async resetStudentPassword(@Param('studentId') studentId: string) {
+    const validId = this.portalService.validateStudentId(studentId);
+    return this.authService.resetStudentPassword(validId);
   }
 
   @Get('finance/tuitions')

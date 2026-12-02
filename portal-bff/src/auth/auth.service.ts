@@ -1,5 +1,6 @@
 import {
   Injectable,
+  NotFoundException,
   OnModuleDestroy,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -191,6 +192,32 @@ export class AuthService implements OnModuleDestroy {
       [normalizedId],
     );
     return rows[0]?.email ?? null;
+  }
+
+  async resetStudentPassword(
+    studentId: string,
+  ): Promise<{ message: string; email: string }> {
+    const normalizedId = studentId.trim().toUpperCase();
+    const [rows] = await this.pool.query<UserRow[]>(
+      'SELECT id, email FROM users WHERE studentId = ? AND isActive = 1 LIMIT 1',
+      [normalizedId],
+    );
+    const account = rows[0];
+    if (!account) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản cổng của sinh viên ${normalizedId}.`,
+      );
+    }
+
+    const defaultHash = this.hashPassword('123456');
+    await this.pool.query('UPDATE users SET passwordHash = ? WHERE id = ?', [
+      defaultHash,
+      account.id,
+    ]);
+    return {
+      message: `Đã đặt lại mật khẩu mặc định (123456) cho tài khoản ${account.email}.`,
+      email: account.email,
+    };
   }
 
   verifyToken(token: string): AuthUser {

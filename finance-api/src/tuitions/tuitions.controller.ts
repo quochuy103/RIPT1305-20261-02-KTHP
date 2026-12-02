@@ -9,6 +9,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { CreateSemesterDto } from './dto/create-semester.dto';
 import { CreateTuitionDto } from './dto/create-tuition.dto';
 import { InitPaymentDto } from './dto/init-payment.dto';
 import { PayTuitionDto } from './dto/pay-tuition.dto';
@@ -42,8 +43,11 @@ export class TuitionsController {
   }
 
   @Get('tuitions/:studentId')
-  findByStudentId(@Param('studentId') studentId: string) {
-    return this.tuitionsService.findByStudentId(studentId);
+  findByStudentId(
+    @Param('studentId') studentId: string,
+    @Query('semester') semester?: string,
+  ) {
+    return this.tuitionsService.findByStudentId(studentId, semester);
   }
 
   @Post('tuitions/:studentId/pay')
@@ -76,5 +80,21 @@ export class TuitionsController {
     @Query('status') status?: string,
   ) {
     return this.tuitionsService.findPayments({ studentId, status });
+  }
+
+  @Get('payments/:transactionId/invoice')
+  getInvoice(@Param('transactionId') transactionId: string) {
+    return this.tuitionsService.getInvoiceByTransactionId(transactionId);
+  }
+
+  @Get('semesters')
+  findSemesters() {
+    return this.tuitionsService.findSemesters();
+  }
+
+  @Post('semesters')
+  @HttpCode(HttpStatus.CREATED)
+  createSemester(@Body() dto: CreateSemesterDto) {
+    return this.tuitionsService.createSemester(dto);
   }
 }

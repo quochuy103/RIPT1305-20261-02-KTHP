@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as dotenv from 'dotenv';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -11,18 +12,31 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { CreateSemesterDto } from './dto/create-semester.dto';
 import { CreateTuitionDto } from './dto/create-tuition.dto';
 import { InitPaymentDto } from './dto/init-payment.dto';
 import { PayTuitionDto } from './dto/pay-tuition.dto';
 import { PaymentTransactionEntity } from './entities/payment-transaction.entity';
+import { SemesterEntity } from './entities/semester.entity';
 import { TuitionEntity, TuitionStatus } from './entities/tuition.entity';
 import { PaymentsGateway } from './payments.gateway';
 
 const STUDENT_ID_REGEX = /^SV\d{3,6}$/;
 
+export interface SemesterSummary {
+  semester: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingDebt: number;
+  itemsCount: number;
+  paidCount: number;
+}
+
 export interface TuitionResponse {
   studentId: string;
   currency: 'VND';
+  semesters: string[];
+  semesterSummaries: SemesterSummary[];
   summary: {
     totalAmount: number;
     paidAmount: number;
@@ -33,6 +47,20 @@ export interface TuitionResponse {
       remainingAmount: number;
     }
   >;
+}
+
+export interface InvoiceRecord {
+  invoiceNumber: string;
+  transactionId: string;
+  gatewayRef: string | null;
+  studentId: string;
+  feeId: string;
+  feeTitle: string;
+  semester: string;
+  amount: number;
+  method: string;
+  transferContent: string;
+  paidAt: string;
 }
 
 export interface WebhookPayload {
@@ -73,6 +101,8 @@ export class TuitionsService {
     private readonly tuitionRepo: Repository<TuitionEntity>,
     @InjectRepository(PaymentTransactionEntity)
     private readonly paymentRepo: Repository<PaymentTransactionEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepo: Repository<SemesterEntity>,
     private readonly paymentsGateway: PaymentsGateway,
   ) {}
 
@@ -92,9 +122,33 @@ export class TuitionsService {
 
   private formatResponse(
     studentId: string,
-    rows: TuitionEntity[],
+    allRows: TuitionEntity[],
+    filteredRows: TuitionEntity[],
   ): TuitionResponse {
-    const items = rows.map((row) => ({
+    const semesters = Array.from(
+      new Set(allRows.map((row) => row.semester).filter(Boolean)),
+    ).sort();
+
+    const semesterSummaries: SemesterSummary[] = semesters.map((sem) => {
+      const semRows = allRows.filter((row) => row.semester === sem);
+      const totalAmount = semRows.reduce((sum, r) => sum + r.amount, 0);
+      const paidAmount = semRows.reduce((sum, r) => sum + r.paidAmount, 0);
+      const remainingDebt = semRows.reduce(
+        (sum, r) => sum + Math.max(0, r.amount - r.paidAmount),
+        0,
+      );
+      const paidCount = semRows.filter((r) => r.status === 'PAID').length;
+      return {
+        semester: sem,
+        totalAmount,
+        paidAmount,
+        remainingDebt,
+        itemsCount: semRows.length,
+        paidCount,
+      };
+    });
+
+    const items = filteredRows.map((row) => ({
       ...row,
       remainingAmount: Math.max(0, row.amount - row.paidAmount),
     }));
@@ -109,6 +163,8 @@ export class TuitionsService {
     return {
       studentId,
       currency: 'VND',
+      semesters,
+      semesterSummaries,
       summary: {
         totalAmount,
         paidAmount,
@@ -163,14 +219,17 @@ export class TuitionsService {
     }
   }
 
-  async findByStudentId(rawId: string): Promise<TuitionResponse> {
+  async findByStudentId(
+    rawId: string,
+    semester?: string,
+  ): Promise<TuitionResponse> {
     const studentId = this.validateStudentId(rawId);
-    const rows = await this.tuitionRepo.find({
+    const allRows = await this.tuitionRepo.find({
       where: { studentId },
       order: { feeId: 'ASC' },
     });
 
-    if (rows.length === 0) {
+    if (allRows.length === 0) {
       throw new NotFoundException({
         statusCode: 404,
         error: 'Not Found',
@@ -179,7 +238,13 @@ export class TuitionsService {
       });
     }
 
-    return this.formatResponse(studentId, rows);
+    const semFilter = semester?.trim();
+    const filteredRows =
+      semFilter && semFilter.toUpperCase() !== 'ALL'
+        ? allRows.filter((row) => row.semester === semFilter)
+        : allRows;
+
+    return this.formatResponse(studentId, allRows, filteredRows);
   }
 
   async pay(rawId: string, dto: PayTuitionDto): Promise<TuitionResponse> {
@@ -222,6 +287,25 @@ export class TuitionsService {
     return this.findByStudentId(studentId);
   }
 
+  private async generateTransactionId(now: Date): Promise<string> {
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const datePart = `${yy}${mm}${dd}`;
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+      const candidate = `TXN-${datePart}-${rand}`;
+      const exists = await this.paymentRepo.exist({
+        where: { transactionId: candidate },
+      });
+      if (!exists) {
+        return candidate;
+      }
+    }
+    return `TXN-${datePart}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  }
+
   async initOneTimePayment(rawId: string, dto: InitPaymentDto) {
     const studentId = this.validateStudentId(rawId);
     const item = await this.tuitionRepo.findOne({
@@ -253,11 +337,11 @@ export class TuitionsService {
       })
       .execute();
 
-    const transactionId = `TXN-${crypto.randomUUID().toUpperCase()}`;
     const now = new Date();
+    const transactionId = await this.generateTransactionId(now);
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
     const method = dto.method ?? 'VIETQR';
-    const transferContent = `${transactionId.slice(0, 12)} ${studentId} ${item.feeId}`;
+    const transferContent = `${transactionId} ${studentId} ${item.feeId}`;
 
     const tx = this.paymentRepo.create({
       transactionId,
@@ -419,5 +503,66 @@ export class TuitionsService {
       });
     }
     return qb.orderBy('p.createdAt', 'DESC').getMany();
+  }
+
+  async getInvoiceByTransactionId(
+    transactionId: string,
+  ): Promise<InvoiceRecord> {
+    const tx = await this.paymentRepo.findOne({ where: { transactionId } });
+    if (!tx) {
+      throw new NotFoundException(
+        `Không tìm thấy giao dịch ${transactionId}.`,
+      );
+    }
+
+    if (tx.status !== 'SUCCESS') {
+      throw new BadRequestException(
+        'Chỉ có thể xuất hóa đơn cho giao dịch đã thanh toán thành công.',
+      );
+    }
+
+    const tuition = await this.tuitionRepo.findOne({
+      where: { feeId: tx.feeId },
+    });
+    const paidAt = tx.completedAt || tx.createdAt;
+    const year = new Date(paidAt).getFullYear() || new Date().getFullYear();
+
+    return {
+      invoiceNumber: `INV-${year}-${tx.transactionId}`,
+      transactionId: tx.transactionId,
+      gatewayRef: tx.gatewayRef,
+      studentId: tx.studentId,
+      feeId: tx.feeId,
+      feeTitle: tuition?.title || tx.feeId,
+      semester: tuition?.semester || 'N/A',
+      amount: tx.amount,
+      method: tx.method,
+      transferContent: tx.transferContent,
+      paidAt,
+    };
+  }
+
+  async findSemesters(): Promise<SemesterEntity[]> {
+    return this.semesterRepo.find({
+      order: { academicYear: 'DESC', name: 'ASC' },
+    });
+  }
+
+  async createSemester(dto: CreateSemesterDto): Promise<SemesterEntity> {
+    const existing = await this.semesterRepo
+      .createQueryBuilder('s')
+      .where('LOWER(s.name) = LOWER(:name)', { name: dto.name })
+      .getOne();
+
+    if (existing) {
+      throw new ConflictException(`Học kỳ "${dto.name}" đã tồn tại.`);
+    }
+
+    const entity = this.semesterRepo.create({
+      name: dto.name,
+      academicYear: dto.academicYear,
+      isActive: 1,
+    });
+    return this.semesterRepo.save(entity);
   }
 }

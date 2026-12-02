@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentTransactionEntity } from './tuitions/entities/payment-transaction.entity';
+import { SemesterEntity } from './tuitions/entities/semester.entity';
 import { TuitionEntity } from './tuitions/entities/tuition.entity';
 import { TuitionsModule } from './tuitions/tuitions.module';
 
@@ -15,7 +16,7 @@ import { TuitionsModule } from './tuitions/tuitions.module';
       password: process.env.DB_PASSWORD ?? 'root',
       database: process.env.DB_NAME || 'finance_db',
       charset: 'utf8mb4',
-      entities: [TuitionEntity, PaymentTransactionEntity],
+      entities: [TuitionEntity, PaymentTransactionEntity, SemesterEntity],
       synchronize: true,
       extra: {
         allowPublicKeyRetrieval: true,

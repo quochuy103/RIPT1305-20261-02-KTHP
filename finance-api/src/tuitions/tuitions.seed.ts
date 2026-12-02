@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { PaymentTransactionEntity } from './entities/payment-transaction.entity';
 import { TuitionEntity } from './entities/tuition.entity';
 
 const MOCK_TUITIONS: TuitionEntity[] = [
@@ -76,11 +77,42 @@ const MOCK_TUITIONS: TuitionEntity[] = [
   },
 ];
 
+const MOCK_PAYMENTS: PaymentTransactionEntity[] = [
+  {
+    transactionId: 'TXN-DEMO-0001',
+    studentId: 'SV001',
+    feeId: 'FEE-2026-1',
+    amount: 10000000,
+    method: 'VIETQR',
+    transferContent: 'TXN-DEMO-0001 SV001 FEE-2026-1',
+    status: 'SUCCESS',
+    expiresAt: '2026-01-10T10:05:00.000Z',
+    gatewayRef: 'GW-8A91B2C3',
+    createdAt: '2026-01-10T10:00:00.000Z',
+    completedAt: '2026-01-10T10:01:12.000Z',
+  },
+  {
+    transactionId: 'TXN-DEMO-0002',
+    studentId: 'SV002',
+    feeId: 'FEE-2026-3',
+    amount: 13500000,
+    method: 'VNPAY',
+    transferContent: 'TXN-DEMO-0002 SV002 FEE-2026-3',
+    status: 'SUCCESS',
+    expiresAt: '2026-01-12T08:05:00.000Z',
+    gatewayRef: 'GW-4F77E110',
+    createdAt: '2026-01-12T08:00:00.000Z',
+    completedAt: '2026-01-12T08:00:45.000Z',
+  },
+];
+
 @Injectable()
 export class TuitionsSeed implements OnModuleInit {
   constructor(
     @InjectRepository(TuitionEntity)
     private readonly tuitionRepo: Repository<TuitionEntity>,
+    @InjectRepository(PaymentTransactionEntity)
+    private readonly paymentRepo: Repository<PaymentTransactionEntity>,
   ) {}
 
   async onModuleInit() {
@@ -88,6 +120,14 @@ export class TuitionsSeed implements OnModuleInit {
     if (count === 0) {
       await this.tuitionRepo.save(MOCK_TUITIONS);
       console.log(`Seeded ${MOCK_TUITIONS.length} mock tuition items into finance.db`);
+    }
+
+    const txCount = await this.paymentRepo.count();
+    if (txCount === 0) {
+      await this.paymentRepo.save(MOCK_PAYMENTS);
+      console.log(
+        `Seeded ${MOCK_PAYMENTS.length} mock payment transactions into finance.db`,
+      );
     }
   }
 }

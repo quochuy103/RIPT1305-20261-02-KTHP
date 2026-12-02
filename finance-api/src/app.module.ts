@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { PaymentTransactionEntity } from './tuitions/entities/payment-transaction.entity';
 import { TuitionEntity } from './tuitions/entities/tuition.entity';
 import { TuitionsModule } from './tuitions/tuitions.module';
 
@@ -15,7 +16,7 @@ if (!fs.existsSync(dataDir)) {
     TypeOrmModule.forRoot({
       type: 'better-sqlite3',
       database: path.join(dataDir, 'finance.db'),
-      entities: [TuitionEntity],
+      entities: [TuitionEntity, PaymentTransactionEntity],
       synchronize: true,
     }),
     TuitionsModule,

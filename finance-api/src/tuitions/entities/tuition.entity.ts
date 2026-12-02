@@ -16,10 +16,10 @@ export class TuitionEntity {
   @Column({ type: 'varchar', length: 200 })
   title!: string;
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'int' })
   amount!: number;
 
-  @Column({ type: 'integer', default: 0 })
+  @Column({ type: 'int', default: 0 })
   paidAmount!: number;
 
   @Column({ type: 'varchar', length: 20 })

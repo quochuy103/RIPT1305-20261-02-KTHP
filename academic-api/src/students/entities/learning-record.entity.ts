@@ -16,7 +16,7 @@ export class LearningRecordEntity {
   @Column({ type: 'varchar', length: 150 })
   courseName!: string;
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'int' })
   credits!: number;
 
   @Column({ type: 'varchar', length: 40 })

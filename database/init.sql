@@ -1,0 +1,107 @@
+-- =========================================================
+-- Chủ đề 04: Schema & Seed Data cho MySQL 8.0
+-- Database-per-Service: academic_db & finance_db
+-- =========================================================
+
+-- ---------------------------------------------------------
+-- 1. ACADEMIC DATABASE (academic-api :3001)
+-- ---------------------------------------------------------
+CREATE DATABASE IF NOT EXISTS academic_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE academic_db;
+
+CREATE TABLE IF NOT EXISTS students (
+  studentId VARCHAR(16) NOT NULL,
+  fullName VARCHAR(120) NOT NULL,
+  email VARCHAR(120) NOT NULL,
+  major VARCHAR(120) NOT NULL,
+  cohort VARCHAR(20) NOT NULL,
+  gpa FLOAT NOT NULL,
+  academicStatus VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  PRIMARY KEY (studentId),
+  UNIQUE KEY uq_students_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS learning_records (
+  id INT NOT NULL AUTO_INCREMENT,
+  studentId VARCHAR(16) NOT NULL,
+  courseCode VARCHAR(20) NOT NULL,
+  courseName VARCHAR(150) NOT NULL,
+  credits INT NOT NULL,
+  semester VARCHAR(40) NOT NULL,
+  score FLOAT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS',
+  PRIMARY KEY (id),
+  KEY idx_learning_studentId (studentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO students (studentId, fullName, email, major, cohort, gpa, academicStatus) VALUES
+  ('SV001', 'Nguyễn Văn An', 'an.nv@university.edu.vn', 'Kỹ thuật phần mềm', 'K18', 3.55, 'ACTIVE'),
+  ('SV002', 'Trần Thị Bình', 'binh.tt@university.edu.vn', 'Hệ thống thông tin', 'K18', 3.82, 'ACTIVE'),
+  ('SV003', 'Lê Hoàng Cường', 'cuong.lh@university.edu.vn', 'An toàn thông tin', 'K17', 3.15, 'ACTIVE'),
+  ('SV004', 'Phạm Minh Dung', 'dung.pm@university.edu.vn', 'Kỹ thuật phần mềm', 'K19', 2.95, 'RESERVED'),
+  ('SV005', 'Hoàng Gia Huy', 'huy.hg@university.edu.vn', 'Khoa học dữ liệu', 'K16', 3.68, 'GRADUATED');
+
+INSERT IGNORE INTO learning_records (id, studentId, courseCode, courseName, credits, semester, score, status) VALUES
+  (1, 'SV001', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+  (2, 'SV001', 'INT1340', 'Nhập môn Công nghệ phần mềm', 3, 'HK2 2024-2025', 8.7, 'PASSED'),
+  (3, 'SV001', 'INT1319', 'Cơ sở dữ liệu', 3, 'HK1 2024-2025', 8.4, 'PASSED'),
+  (4, 'SV002', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+  (5, 'SV002', 'INT1414', 'Phân tích thiết kế hệ thống thông tin', 3, 'HK2 2024-2025', 9.1, 'PASSED'),
+  (6, 'SV003', 'SEC1301', 'An toàn mạng máy tính', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
+  (7, 'SV004', 'INT1306', 'Cấu trúc dữ liệu và giải thuật', 3, 'HK2 2024-2025', 7.5, 'PASSED'),
+  (8, 'SV005', 'DAT1402', 'Học máy ứng dụng', 4, 'HK2 2024-2025', 8.9, 'PASSED');
+
+
+-- ---------------------------------------------------------
+-- 2. FINANCE DATABASE (finance-api :3002)
+-- ---------------------------------------------------------
+CREATE DATABASE IF NOT EXISTS finance_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE finance_db;
+
+CREATE TABLE IF NOT EXISTS tuition_items (
+  feeId VARCHAR(32) NOT NULL,
+  studentId VARCHAR(16) NOT NULL,
+  semester VARCHAR(50) NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  amount INT NOT NULL,
+  paidAmount INT NOT NULL DEFAULT 0,
+  dueDate VARCHAR(20) NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  PRIMARY KEY (feeId),
+  KEY idx_tuitions_studentId (studentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS payment_transactions (
+  transactionId VARCHAR(64) NOT NULL,
+  studentId VARCHAR(16) NOT NULL,
+  feeId VARCHAR(32) NOT NULL,
+  amount INT NOT NULL,
+  method VARCHAR(20) NOT NULL DEFAULT 'VIETQR',
+  transferContent VARCHAR(150) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  expiresAt VARCHAR(40) NOT NULL,
+  gatewayRef VARCHAR(64) NULL,
+  createdAt VARCHAR(40) NOT NULL,
+  completedAt VARCHAR(40) NULL,
+  PRIMARY KEY (transactionId),
+  KEY idx_payments_studentId (studentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO tuition_items (feeId, studentId, semester, title, amount, paidAmount, dueDate, status) VALUES
+  ('FEE-2026-1', 'SV001', 'HK1 2025-2026', 'Học phí chính quy (18 tín chỉ)', 15000000, 10000000, '2026-01-15', 'PARTIAL'),
+  ('FEE-2026-2', 'SV001', 'HK1 2025-2026', 'Bảo hiểm y tế & Lệ phí cơ sở vật chất', 1500000, 0, '2026-01-30', 'UNPAID'),
+  ('FEE-2026-3', 'SV002', 'HK1 2025-2026', 'Học phí chính quy (16 tín chỉ)', 13500000, 13500000, '2026-01-15', 'PAID'),
+  ('FEE-2026-4', 'SV002', 'HK1 2025-2026', 'Bảo hiểm y tế', 850000, 850000, '2026-01-30', 'PAID'),
+  ('FEE-2026-5', 'SV003', 'HK1 2025-2026', 'Học phí chính quy (20 tín chỉ)', 16800000, 0, '2026-01-15', 'UNPAID'),
+  ('FEE-2026-6', 'SV004', 'HK1 2025-2026', 'Phí bảo lưu kết quả học tập', 1200000, 1200000, '2026-01-10', 'PAID'),
+  ('FEE-2026-7', 'SV005', 'HK2 2024-2025', 'Lệ phí xét tốt nghiệp & cấp bằng', 2000000, 2000000, '2025-06-15', 'PAID');
+
+INSERT IGNORE INTO payment_transactions (transactionId, studentId, feeId, amount, method, transferContent, status, expiresAt, gatewayRef, createdAt, completedAt) VALUES
+  ('TXN-DEMO-0001', 'SV001', 'FEE-2026-1', 10000000, 'VIETQR', 'TXN-DEMO-0001 SV001 FEE-2026-1', 'SUCCESS', '2026-01-10T10:05:00.000Z', 'GW-8A91B2C3', '2026-01-10T10:00:00.000Z', '2026-01-10T10:01:12.000Z'),
+  ('TXN-DEMO-0002', 'SV002', 'FEE-2026-3', 13500000, 'VNPAY', 'TXN-DEMO-0002 SV002 FEE-2026-3', 'SUCCESS', '2026-01-12T08:05:00.000Z', 'GW-4F77E110', '2026-01-12T08:00:00.000Z', '2026-01-12T08:00:45.000Z');

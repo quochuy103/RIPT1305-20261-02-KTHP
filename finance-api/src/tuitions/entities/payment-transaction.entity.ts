@@ -14,7 +14,7 @@ export class PaymentTransactionEntity {
   @Column({ type: 'varchar', length: 32 })
   feeId!: string;
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'int' })
   amount!: number;
 
   @Column({ type: 'varchar', length: 20, default: 'VIETQR' })

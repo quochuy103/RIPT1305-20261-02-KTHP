@@ -2,10 +2,12 @@
 
 ## Cấu trúc dự án
 
-- `academic-api/` — NestJS + TypeORM + SQLite (`academic.db`), Port **3001**
-- `finance-api/` — NestJS + TypeORM + SQLite (`finance.db`), Port **3002**
-- `portal-bff/` — NestJS API Gateway / BFF (không kết nối DB), Port **3000**
-- `portal-web/` — React 19 + Vite + TypeScript + Tailwind CSS v4 + shadcn/ui (CLI) + React Router + React Hook Form + Zod + Zustand, Port **5173**
+- `academic-api/` — NestJS + TypeORM + MySQL (`academic_db`), Port **3001**
+- `finance-api/` — NestJS + TypeORM + MySQL (`finance_db`) + WebSocket, Port **3002**
+- `payment-service/` — NestJS Public Payment Gateway (One-Time QR + Webhook), Port **3003**
+- `portal-bff/` — NestJS API Gateway / BFF + JWT RBAC (không kết nối DB), Port **3000**
+- `portal-web/` — React 19 + Vite + TypeScript + Tailwind CSS v4 + shadcn/ui + React Router + React Hook Form + Zod + Zustand, Port **5173**
+- `database/init.sql` — Script SQL tạo sẵn 2 database (`academic_db`, `finance_db`) và seed dữ liệu mẫu cho MySQL (cổng `3306`)
 - `postman/Topic04_REST_API_Portal.postman_collection.json` — Postman Collection (dùng biến `{{baseUrl}}`)
 - `docs/` — Tài liệu lý thuyết (`theory-and-architecture.md`) và sơ đồ (`images/flow.drawio`)
 

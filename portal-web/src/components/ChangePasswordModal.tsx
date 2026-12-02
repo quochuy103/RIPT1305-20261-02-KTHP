@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound, X } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,7 @@ export function ChangePasswordModal({
   open,
   onClose,
 }: ChangePasswordModalProps) {
+  const { t } = useTranslation();
   const [serverError, setServerError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -81,10 +83,10 @@ export function ChangePasswordModal({
           </div>
           <div>
             <h2 className="text-base font-semibold text-zinc-900">
-              Đổi mật khẩu
+              {t('auth.changePassword')}
             </h2>
             <p className="text-xs text-zinc-500">
-              Nhập mật khẩu hiện tại và mật khẩu mới
+              {t('auth.changePasswordDesc')}
             </p>
           </div>
         </div>
@@ -103,7 +105,7 @@ export function ChangePasswordModal({
 
           <div className="space-y-1.5">
             <Label htmlFor="old-password" className="text-xs font-medium">
-              Mật khẩu hiện tại
+              {t('auth.oldPassword')}
             </Label>
             <Input
               id="old-password"
@@ -120,7 +122,7 @@ export function ChangePasswordModal({
 
           <div className="space-y-1.5">
             <Label htmlFor="new-password" className="text-xs font-medium">
-              Mật khẩu mới (tối thiểu 6 ký tự)
+              {t('auth.newPassword')}
             </Label>
             <Input
               id="new-password"
@@ -137,7 +139,7 @@ export function ChangePasswordModal({
 
           <div className="space-y-1.5">
             <Label htmlFor="confirm-password" className="text-xs font-medium">
-              Xác nhận mật khẩu mới
+              {t('auth.confirmPassword')}
             </Label>
             <Input
               id="confirm-password"
@@ -159,14 +161,14 @@ export function ChangePasswordModal({
               className="rounded-xl"
               onClick={handleClose}
             >
-              Đóng
+              {t('common.close')}
             </Button>
             <Button
               type="submit"
               className="rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
               disabled={isSubmitting}
             >
-              {isSubmitting ? 'Đang lưu...' : 'Lưu mật khẩu'}
+              {isSubmitting ? t('common.saving') : t('auth.savePassword')}
             </Button>
           </div>
         </form>

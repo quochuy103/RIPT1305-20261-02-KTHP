@@ -1,17 +1,21 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CreditCard,
+  Globe,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  ReceiptText,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
 import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { Button } from '@/components/ui/button';
+import { setAppLanguage } from '@/i18n';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 function getInitials(name: string) {
@@ -21,12 +25,15 @@ function getInitials(name: string) {
 }
 
 export function Layout() {
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [changePwOpen, setChangePwOpen] = useState(false);
+
+  const currentLang = i18n.language === 'en' ? 'en' : 'vi';
 
   const handleLogout = () => {
     logout('manual');
@@ -38,20 +45,25 @@ export function Layout() {
   const navItems = [
     {
       to: '/',
-      label: isStaff ? 'Tra cứu & Đào tạo' : 'Tổng quan',
+      label: isStaff ? t('nav.lookupAndTraining') : t('nav.overview'),
       icon: LayoutDashboard,
     },
     ...(isStaff
       ? [
           {
             to: '/students',
-            label: 'Danh sách sinh viên',
+            label: t('nav.studentsList'),
             icon: Users,
           },
           {
             to: '/finance-manage',
-            label: 'Học phí & Giao dịch',
+            label: t('nav.financeAndDebt'),
             icon: CreditCard,
+          },
+          {
+            to: '/invoices',
+            label: t('nav.paymentHistoryAndInvoices'),
+            icon: ReceiptText,
           },
         ]
       : []),
@@ -77,7 +89,7 @@ export function Layout() {
         {/* Menu */}
         <div className="space-y-1.5">
           <p className="px-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-            Menu
+            {t('nav.menu')}
           </p>
           <nav className="space-y-1">
             {navItems.map((item) => {
@@ -113,6 +125,37 @@ export function Layout() {
       {/* Bottom User Card */}
       {user && (
         <div className="space-y-2 rounded-2xl border border-zinc-200/80 bg-zinc-50/80 p-3">
+          <div className="flex items-center justify-between gap-2 border-b border-zinc-200/70 pb-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-zinc-500">
+              <Globe className="h-3.5 w-3.5 text-zinc-400" />
+              {currentLang === 'vi' ? 'Tiếng Việt' : 'English'}
+            </span>
+            <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setAppLanguage('vi')}
+                className={`rounded-md px-2 py-0.5 transition-colors ${
+                  currentLang === 'vi'
+                    ? 'bg-zinc-900 text-white'
+                    : 'text-zinc-500 hover:text-zinc-900'
+                }`}
+              >
+                VI
+              </button>
+              <button
+                type="button"
+                onClick={() => setAppLanguage('en')}
+                className={`rounded-md px-2 py-0.5 transition-colors ${
+                  currentLang === 'en'
+                    ? 'bg-zinc-900 text-white'
+                    : 'text-zinc-500 hover:text-zinc-900'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-xs font-bold text-white">
               {getInitials(user.fullName)}
@@ -122,7 +165,9 @@ export function Layout() {
                 {user.fullName}
               </p>
               <p className="truncate text-xs text-zinc-500">
-                {isStaff ? 'Phòng đào tạo' : `Sinh viên · ${user.studentId}`}
+                {isStaff
+                  ? t('nav.staffRole')
+                  : `${t('nav.studentRole')} · ${user.studentId}`}
               </p>
             </div>
           </div>
@@ -138,7 +183,7 @@ export function Layout() {
               }}
             >
               <KeyRound className="h-3.5 w-3.5" />
-              Đổi mật khẩu
+              {t('auth.changePassword')}
             </Button>
             <Button
               type="button"
@@ -148,7 +193,7 @@ export function Layout() {
               onClick={handleLogout}
             >
               <LogOut className="h-3.5 w-3.5" />
-              Đăng xuất
+              {t('auth.logout')}
             </Button>
           </div>
         </div>

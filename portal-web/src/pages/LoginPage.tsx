@@ -2,7 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, GraduationCap, LogIn, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { setAppLanguage } from '@/i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,7 +21,9 @@ import { loginSchema, type LoginFormValues } from '@/lib/schemas';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 export function LoginPage() {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const currentLang = i18n.language === 'en' ? 'en' : 'vi';
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const sessionNotice = useAuthStore((s) => s.sessionNotice);
@@ -62,16 +66,40 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] px-4 py-8">
-      <Card className="w-full max-w-md rounded-2xl border-zinc-200/80 bg-white shadow-sm">
+      <Card className="relative w-full max-w-md rounded-2xl border-zinc-200/80 bg-white shadow-sm">
+        <div className="absolute top-4 right-4 inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] font-semibold">
+          <button
+            type="button"
+            onClick={() => setAppLanguage('vi')}
+            className={`rounded-md px-2 py-0.5 transition-colors ${
+              currentLang === 'vi'
+                ? 'bg-zinc-900 text-white'
+                : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            VI
+          </button>
+          <button
+            type="button"
+            onClick={() => setAppLanguage('en')}
+            className={`rounded-md px-2 py-0.5 transition-colors ${
+              currentLang === 'en'
+                ? 'bg-zinc-900 text-white'
+                : 'text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            EN
+          </button>
+        </div>
         <CardHeader className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500 text-white shadow-xs">
             <Sparkles className="h-6 w-6" />
           </div>
           <CardTitle className="text-2xl font-semibold tracking-tight text-zinc-900">
-            UniPortal
+            {t('auth.loginTitle')}
           </CardTitle>
           <CardDescription className="text-sm text-zinc-500">
-            Đăng nhập cổng thông tin Sinh viên &amp; Phòng Đào tạo
+            {t('auth.loginSubtitle')}
           </CardDescription>
         </CardHeader>
 
@@ -94,13 +122,13 @@ export function LoginPage() {
           <form onSubmit={handleSubmit(performLogin)} className="space-y-3.5">
             <div className="space-y-1.5">
               <Label htmlFor="login-email" className="text-xs font-medium text-zinc-700">
-                Email đăng nhập (@ptit.stu.edu.vn)
+                {t('auth.emailLabel')}
               </Label>
               <Input
                 id="login-email"
                 type="email"
                 className="rounded-xl"
-                placeholder="VD: sv1@ptit.stu.edu.vn hoặc daotao1@ptit.stu.edu.vn"
+                placeholder="VD: an.n.v@ptit.stu.edu.vn hoặc daotao1@ptit.stu.edu.vn"
                 {...register('email')}
               />
               {errors.email && (
@@ -112,7 +140,7 @@ export function LoginPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="login-password" className="text-xs font-medium text-zinc-700">
-                Mật khẩu
+                {t('auth.passwordLabel')}
               </Label>
               <Input
                 id="login-password"
@@ -134,14 +162,14 @@ export function LoginPage() {
               disabled={isSubmitting}
             >
               <LogIn className="h-4 w-4" />
-              {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              {isSubmitting ? t('auth.loggingIn') : t('auth.loginBtn')}
             </Button>
           </form>
 
           <div className="border-t border-zinc-100 pt-4">
             <p className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
               <GraduationCap className="h-3.5 w-3.5 text-indigo-500" />
-              Đăng nhập nhanh tài khoản mẫu (mật khẩu: 123456)
+              {t('auth.quickLoginTitle')}
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <Button
@@ -149,7 +177,7 @@ export function LoginPage() {
                 variant="outline"
                 size="sm"
                 className="rounded-xl"
-                onClick={() => quickLogin('sv1@ptit.stu.edu.vn')}
+                onClick={() => quickLogin('an.n.v@ptit.stu.edu.vn')}
               >
                 SV001
               </Button>
@@ -158,7 +186,7 @@ export function LoginPage() {
                 variant="outline"
                 size="sm"
                 className="rounded-xl"
-                onClick={() => quickLogin('sv2@ptit.stu.edu.vn')}
+                onClick={() => quickLogin('binh.t.t@ptit.stu.edu.vn')}
               >
                 SV002
               </Button>

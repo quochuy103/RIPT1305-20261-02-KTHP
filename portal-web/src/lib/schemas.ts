@@ -3,6 +3,23 @@ import { z } from 'zod';
 export const STUDENT_ID_REGEX = /^SV\d{3,6}$/;
 export const PTIT_EMAIL_REGEX = /^[^@\s]+@ptit\.stu\.edu\.vn$/i;
 
+export function formatStudentPtitEmail(fullName: string): string {
+  const parts = fullName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return `${parts[0]}@ptit.stu.edu.vn`;
+  const givenName = parts[parts.length - 1];
+  const initials = parts.slice(0, -1).map((p) => p[0]);
+  return `${[givenName, ...initials].join('.')}@ptit.stu.edu.vn`;
+}
+
 export const loginSchema = z.object({
   email: z
     .string()
@@ -52,8 +69,19 @@ export const createStudentSchema = z.object({
       message: 'Mã sinh viên phải theo định dạng SVxxx (ví dụ: SV006)',
     }),
   fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự'),
-  email: z.string().trim().email('Email không đúng định dạng'),
+  email: z
+    .string()
+    .trim()
+    .email('Email không đúng định dạng')
+    .refine((val) => PTIT_EMAIL_REGEX.test(val), {
+      message: 'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v@ptit.stu.edu.vn)',
+    }),
   major: z.string().trim().min(2, 'Ngành học không được để trống'),
+  className: z
+    .string()
+    .trim()
+    .min(2, 'Lớp không được để trống (VD: D23CQCN01-B)')
+    .transform((val) => val.toUpperCase()),
   cohort: z.string().trim().min(2, 'Khóa học không được để trống (VD: K19)'),
   gpa: z
     .number({ error: 'GPA phải là số' })
@@ -65,8 +93,19 @@ export type CreateStudentFormValues = z.infer<typeof createStudentSchema>;
 
 export const updateStudentSchema = z.object({
   fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự'),
-  email: z.string().trim().email('Email không đúng định dạng'),
+  email: z
+    .string()
+    .trim()
+    .email('Email không đúng định dạng')
+    .refine((val) => PTIT_EMAIL_REGEX.test(val), {
+      message: 'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v@ptit.stu.edu.vn)',
+    }),
   major: z.string().trim().min(2, 'Ngành học không được để trống'),
+  className: z
+    .string()
+    .trim()
+    .min(2, 'Lớp không được để trống')
+    .transform((val) => val.toUpperCase()),
   cohort: z.string().trim().min(2, 'Khóa học không được để trống'),
   gpa: z
     .number({ error: 'GPA phải là số' })
@@ -109,3 +148,18 @@ export const createTuitionSchema = z.object({
 });
 
 export type CreateTuitionFormValues = z.infer<typeof createTuitionSchema>;
+
+export const createSemesterSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Tên học kỳ tối thiểu 2 ký tự (VD: HK3 2025-2026)')
+    .max(50, 'Tên học kỳ tối đa 50 ký tự'),
+  academicYear: z
+    .string()
+    .trim()
+    .min(4, 'Năm học tối thiểu 4 ký tự (VD: 2025-2026)')
+    .max(20, 'Năm học tối đa 20 ký tự'),
+});
+
+export type CreateSemesterFormValues = z.infer<typeof createSemesterSchema>;

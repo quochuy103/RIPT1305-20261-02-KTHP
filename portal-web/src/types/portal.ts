@@ -28,9 +28,11 @@ export interface Student {
   fullName: string;
   email: string;
   major: string;
+  className?: string;
   cohort: string;
   gpa: number;
   academicStatus: AcademicStatus;
+  portalAccount?: string | null;
 }
 
 export interface CourseRecord {
@@ -71,15 +73,58 @@ export interface TuitionItem {
   status: TuitionStatus;
 }
 
+export interface SemesterSummary {
+  semester: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingDebt: number;
+  itemsCount: number;
+  paidCount: number;
+}
+
+export interface SemesterItem {
+  id: number;
+  name: string;
+  academicYear: string;
+  isActive: number;
+}
+
 export interface TuitionResponse {
   studentId: string;
   currency: 'VND';
+  semesters?: string[];
+  semesterSummaries?: SemesterSummary[];
   summary: {
     totalAmount: number;
     paidAmount: number;
     remainingDebt: number;
   };
   items: TuitionItem[];
+}
+
+export interface InvoiceDetail {
+  invoiceNumber: string;
+  transactionId: string;
+  gatewayRef: string | null;
+  studentId: string;
+  studentName: string;
+  major: string | null;
+  cohort: string | null;
+  feeId: string;
+  feeTitle: string;
+  semester: string;
+  amount: number;
+  method: string;
+  transferContent: string;
+  paidAt: string;
+  recipientEmail: string;
+}
+
+export interface SendInvoiceEmailResponse {
+  sent: boolean;
+  mode: 'smtp' | 'simulated';
+  recipientEmail: string;
+  message: string;
 }
 
 export interface PaymentInitResponse {

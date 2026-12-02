@@ -4,6 +4,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { FinanceManagePage } from '@/pages/FinanceManagePage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
+import { PaymentHistoryPage } from '@/pages/PaymentHistoryPage';
 import { StudentPortalPage } from '@/pages/StudentPortalPage';
 import { StudentsManagePage } from '@/pages/StudentsManagePage';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -41,6 +42,14 @@ export function App() {
           element={
             <ProtectedRoute allowedRoles={['STAFF']}>
               <FinanceManagePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/invoices"
+          element={
+            <ProtectedRoute allowedRoles={['STAFF']}>
+              <PaymentHistoryPage />
             </ProtectedRoute>
           }
         />

@@ -7,6 +7,7 @@ import {
   Hash,
   Layers,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Card,
@@ -44,16 +45,17 @@ export function StudentAcademicCard({
 }: {
   state: SliceResult<Student>;
 }) {
+  const { t } = useTranslation();
   return (
     <Card className="flex flex-col rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
-              Hồ sơ sinh viên
+              {t('academicCard.title')}
             </CardTitle>
             <CardDescription className="mt-0.5 text-xs text-zinc-500">
-              Thông tin cá nhân và trạng thái học vụ
+              {t('academicCard.subtitle')}
             </CardDescription>
           </div>
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -86,10 +88,10 @@ export function StudentAcademicCard({
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>
               {state.httpStatus === 503
-                ? 'Hệ thống đào tạo tạm thời gián đoạn'
+                ? t('academicCard.err503')
                 : state.httpStatus === 404
-                  ? 'Không tìm thấy sinh viên'
-                  : 'Không thể tải thông tin sinh viên'}
+                  ? t('academicCard.err404')
+                  : t('academicCard.errDefault')}
             </AlertTitle>
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>
@@ -98,7 +100,7 @@ export function StudentAcademicCard({
         {!state.loading && !state.error && !state.data && (
           <div className="flex flex-col items-center justify-center py-10 text-center text-sm text-zinc-500">
             <GraduationCap className="mb-2 h-8 w-8 text-zinc-300" />
-            Nhập mã sinh viên để xem thông tin học vụ.
+            {t('academicCard.empty')}
           </div>
         )}
 
@@ -122,15 +124,15 @@ export function StudentAcademicCard({
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${statusLabelMap[state.data.academicStatus].className}`}
               >
                 <CheckCircle2 className="h-3 w-3" />
-                {statusLabelMap[state.data.academicStatus].text}
+                {t(`status.${state.data.academicStatus}`)}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <Hash className="h-3.5 w-3.5 text-zinc-400" />
-                  Mã sinh viên
+                  {t('fields.studentId')}
                 </div>
                 <p className="mt-1.5 text-sm font-semibold tabular-nums text-zinc-900">
                   {state.data.studentId}
@@ -139,8 +141,18 @@ export function StudentAcademicCard({
 
               <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+                  <BookOpen className="h-3.5 w-3.5 text-zinc-400" />
+                  {t('fields.className')}
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-zinc-900">
+                  {state.data.className || t('common.unassigned')}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
+                <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <Layers className="h-3.5 w-3.5 text-zinc-400" />
-                  Khóa học
+                  {t('fields.cohort')}
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-zinc-900">
                   {state.data.cohort}
@@ -150,7 +162,7 @@ export function StudentAcademicCard({
               <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <GraduationCap className="h-3.5 w-3.5 text-zinc-400" />
-                  Chuyên ngành
+                  {t('fields.major')}
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-zinc-900">
                   {state.data.major}
@@ -160,7 +172,7 @@ export function StudentAcademicCard({
               <div className="rounded-xl border border-zinc-200/70 bg-white p-3.5">
                 <div className="flex items-center gap-1.5 text-xs text-zinc-500">
                   <Award className="h-3.5 w-3.5 text-indigo-500" />
-                  GPA tích lũy
+                  {t('fields.gpaCumulative')}
                 </div>
                 <p className="mt-1.5 text-sm font-bold tabular-nums text-indigo-600">
                   {state.data.gpa.toFixed(2)}{' '}

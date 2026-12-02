@@ -2,15 +2,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
   CheckCircle2,
-  CreditCard,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   RefreshCw,
   Search,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,78 +35,74 @@ import {
 } from '@/components/ui/table';
 import { useDebounce } from '@/hooks/useDebounce';
 import { portalApi } from '@/lib/api';
-import { usePortalStore } from '@/stores/usePortalStore';
 import {
+  createSemesterSchema,
   createTuitionSchema,
+  type CreateSemesterFormValues,
   type CreateTuitionFormValues,
 } from '@/lib/schemas';
-import type { PaymentTransaction, TuitionItem } from '@/types/portal';
+import { usePortalStore } from '@/stores/usePortalStore';
+import type {
+  SemesterItem,
+  Student,
+  TuitionItem,
+  TuitionStatus,
+} from '@/types/portal';
 
 const formatVnd = (value: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
     value,
   );
 
-const txPillMap = {
-  SUCCESS: {
-    label: 'Thành công',
-    className: 'bg-emerald-50 text-emerald-700',
-  },
-  PENDING: {
-    label: 'Đang chờ',
-    className: 'bg-amber-50 text-amber-700',
-  },
-  FAILED: {
-    label: 'Thất bại',
-    className: 'bg-rose-50 text-rose-700',
-  },
-  EXPIRED: {
-    label: 'Hết hạn',
-    className: 'bg-zinc-100 text-zinc-600',
-  },
+const tuitionPillMap: Record<
+  TuitionStatus,
+  { label: string; className: string }
+> = {
+  PAID: { label: 'Đã đóng đủ', className: 'bg-emerald-50 text-emerald-700' },
+  PARTIAL: { label: 'Đóng 1 phần', className: 'bg-amber-50 text-amber-700' },
+  UNPAID: { label: 'Chưa đóng', className: 'bg-rose-50 text-rose-700' },
 };
 
-const tuitionPillMap = {
-  PAID: {
-    label: 'Đã đóng đủ',
-    className: 'bg-emerald-50 text-emerald-700',
-  },
-  PARTIAL: {
-    label: 'Đóng 1 phần',
-    className: 'bg-amber-50 text-amber-700',
-  },
-  UNPAID: {
-    label: 'Chưa đóng',
-    className: 'bg-rose-50 text-rose-700',
-  },
-};
+const PAGE_SIZE = 8;
+
+interface StudentTuitionGroup {
+  studentId: string;
+  fullName: string;
+  className: string;
+  cohort: string;
+  items: TuitionItem[];
+  totalAmount: number;
+  paidAmount: number;
+  remainingDebt: number;
+}
 
 export function FinanceManagePage() {
-  const [activeTab, setActiveTab] = useState<'tuitions' | 'payments'>(
-    'tuitions',
-  );
-  const [studentFilter, setStudentFilter] = useState('');
-  const debouncedStudent = useDebounce(studentFilter, 350);
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const { t } = useTranslation();
+  const [searchQuery, setSearchQuery] = useState('');
+  const debouncedQuery = useDebounce(searchQuery, 200);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [semesterFilter, setSemesterFilter] = useState<string>('ALL');
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
 
   const [tuitions, setTuitions] = useState<TuitionItem[]>([]);
-  const [payments, setPayments] = useState<PaymentTransaction[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [semesters, setSemesters] = useState<SemesterItem[]>([]);
+  const [studentsMap, setStudentsMap] = useState<Record<string, Student>>({});
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [createOpen, setCreateOpen] = useState(false);
   const [createMsg, setCreateMsg] = useState<string | null>(null);
   const [createErr, setCreateErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!createMsg) return;
-    const timer = setTimeout(() => setCreateMsg(null), 5000);
-    return () => clearTimeout(timer);
-  }, [createMsg]);
+  const [semesterOpen, setSemesterOpen] = useState(false);
+  const [semesterErr, setSemesterErr] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<CreateTuitionFormValues>({
     resolver: zodResolver(createTuitionSchema),
@@ -116,35 +115,132 @@ export function FinanceManagePage() {
     },
   });
 
+  const {
+    register: registerSem,
+    handleSubmit: handleSubmitSem,
+    reset: resetSem,
+    formState: { errors: semErrors, isSubmitting: semSubmitting },
+  } = useForm<CreateSemesterFormValues>({
+    resolver: zodResolver(createSemesterSchema),
+    defaultValues: {
+      name: '',
+      academicYear: '2025-2026',
+    },
+  });
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      if (activeTab === 'tuitions') {
-        const data = await portalApi.getAllTuitions({
-          studentId: debouncedStudent,
-          status: statusFilter,
-        });
-        setTuitions(data);
-      } else {
-        const data = await portalApi.getPayments({
-          studentId: debouncedStudent,
-          status: statusFilter,
-        });
-        setPayments(data);
+      const [tuitionList, studentList, semesterList] = await Promise.all([
+        portalApi.getAllTuitions(),
+        portalApi.getStudents().catch(() => [] as Student[]),
+        portalApi.getSemesters().catch(() => [] as SemesterItem[]),
+      ]);
+      const map: Record<string, Student> = {};
+      for (const sv of studentList) {
+        map[sv.studentId] = sv;
       }
+      setStudentsMap(map);
+      setTuitions(tuitionList);
+      setSemesters(semesterList);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Không thể tải dữ liệu tài chính.',
+        err instanceof Error
+          ? err.message
+          : 'Không thể tải danh sách khoản thu.',
       );
     } finally {
       setLoading(false);
     }
-  }, [activeTab, debouncedStudent, statusFilter]);
+  }, []);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const globalSummary = useMemo(() => {
+    const totalAmount = tuitions.reduce((s, t) => s + t.amount, 0);
+    const paidAmount = tuitions.reduce((s, t) => s + t.paidAmount, 0);
+    const remainingDebt = tuitions.reduce((s, t) => s + t.remainingAmount, 0);
+    return { totalAmount, paidAmount, remainingDebt };
+  }, [tuitions]);
+
+  const groups = useMemo<StudentTuitionGroup[]>(() => {
+    const grouped: Record<string, TuitionItem[]> = {};
+    for (const item of tuitions) {
+      if (!grouped[item.studentId]) {
+        grouped[item.studentId] = [];
+      }
+      grouped[item.studentId].push(item);
+    }
+
+    const q = debouncedQuery.trim().toLowerCase();
+
+    return Object.entries(grouped)
+      .map(([studentId, items]) => {
+        const sv = studentsMap[studentId];
+        return {
+          studentId,
+          fullName: sv?.fullName || studentId,
+          className: sv?.className || '—',
+          cohort: sv?.cohort || '—',
+          items,
+          totalAmount: items.reduce((s, i) => s + i.amount, 0),
+          paidAmount: items.reduce((s, i) => s + i.paidAmount, 0),
+          remainingDebt: items.reduce((s, i) => s + i.remainingAmount, 0),
+        };
+      })
+      .filter((g) => {
+        if (!q) return true;
+        return (
+          g.studentId.toLowerCase().includes(q) ||
+          g.fullName.toLowerCase().includes(q) ||
+          g.className.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => a.studentId.localeCompare(b.studentId));
+  }, [tuitions, studentsMap, debouncedQuery]);
+
+  const activeGroup = useMemo(() => {
+    if (groups.length === 0) return null;
+    return (
+      groups.find((g) => g.studentId === selectedStudentId) ?? groups[0]
+    );
+  }, [groups, selectedStudentId]);
+
+  const activeSemesters = useMemo(() => {
+    if (!activeGroup) return [];
+    return Array.from(
+      new Set(activeGroup.items.map((i) => i.semester).filter(Boolean)),
+    ).sort();
+  }, [activeGroup]);
+
+  const effectiveSemester =
+    semesterFilter !== 'ALL' && activeSemesters.includes(semesterFilter)
+      ? semesterFilter
+      : 'ALL';
+
+  const filteredItems = useMemo(() => {
+    if (!activeGroup) return [];
+    return activeGroup.items.filter((item) => {
+      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+      if (
+        effectiveSemester !== 'ALL' &&
+        item.semester !== effectiveSemester
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeGroup, statusFilter, effectiveSemester]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredItems.slice(start, start + PAGE_SIZE);
+  }, [filteredItems, safePage]);
 
   const onCreateTuition = async (values: CreateTuitionFormValues) => {
     setCreateMsg(null);
@@ -155,10 +251,11 @@ export function FinanceManagePage() {
       setCreateMsg(
         `Đã tạo khoản thu ${created.feeId} cho sinh viên ${created.studentId}.`,
       );
+      setSelectedStudentId(created.studentId);
+      setPage(1);
       reset({ ...values, title: '' });
-      if (activeTab === 'tuitions') {
-        void loadData();
-      }
+      setCreateOpen(false);
+      void loadData();
     } catch (err) {
       setCreateErr(
         err instanceof Error ? err.message : 'Không thể tạo khoản thu mới.',
@@ -166,395 +263,531 @@ export function FinanceManagePage() {
     }
   };
 
+  const onCreateSemester = async (values: CreateSemesterFormValues) => {
+    setSemesterErr(null);
+    try {
+      const created = await portalApi.createSemester(values);
+      setSemesters((prev) => [created, ...prev]);
+      setValue('semester', created.name, { shouldValidate: true });
+      setCreateMsg(`Đã thêm học kỳ "${created.name}".`);
+      resetSem({ name: '', academicYear: values.academicYear });
+      setSemesterOpen(false);
+    } catch (err) {
+      setSemesterErr(
+        err instanceof Error ? err.message : 'Không thể thêm học kỳ mới.',
+      );
+    }
+  };
+
+  const statusTabs = [
+    { id: 'ALL', label: t('common.all') },
+    { id: 'UNPAID', label: t('status.UNPAID') },
+    { id: 'PARTIAL', label: t('status.PARTIAL') },
+    { id: 'PAID', label: t('status.PAID') },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
-              Học phí &amp; Giao dịch
-            </h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Quản lý các khoản thu, công nợ và theo dõi trạng thái thanh toán
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('ALL');
-                setActiveTab('tuitions');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                activeTab === 'tuitions'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
-              }`}
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              Khoản thu &amp; Công nợ
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter('ALL');
-                setActiveTab('payments');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
-                activeTab === 'payments'
-                  ? 'bg-zinc-900 text-white shadow-xs'
-                  : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
-              }`}
-            >
-              <CreditCard className="h-3.5 w-3.5" />
-              Trạng thái thanh toán
-            </button>
-          </div>
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
+            {t('finance.title')}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">{t('finance.subtitle')}</p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          className="w-full gap-1.5 rounded-xl bg-white sm:w-auto"
-          onClick={() => void loadData()}
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
-          />
-          Làm mới
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5 rounded-xl bg-white"
+            onClick={() => {
+              setSemesterErr(null);
+              setSemesterOpen(true);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t('finance.addSemester')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="gap-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
+            onClick={() => {
+              setCreateErr(null);
+              const defaultSem =
+                semesters[0]?.name || 'HK1 2025-2026';
+              reset({
+                studentId: activeGroup?.studentId || '',
+                semester: defaultSem,
+                title: '',
+                amount: 1500000,
+                dueDate: '2026-03-30',
+              });
+              setCreateOpen(true);
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            {t('finance.createTuition')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            className="gap-1.5 rounded-xl bg-white"
+            onClick={() => void loadData()}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+            />
+            {t('common.refresh')}
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:col-span-2">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
-              {activeTab === 'tuitions'
-                ? 'Danh sách khoản thu & công nợ'
-                : 'Lịch sử giao dịch thanh toán'}
-            </CardTitle>
-            <CardDescription className="text-xs text-zinc-500">
-              {activeTab === 'tuitions'
-                ? 'Theo dõi tình trạng đóng học phí của toàn bộ sinh viên'
-                : 'Kiểm tra giao dịch thanh toán từ Cổng thanh toán trực tuyến'}
-            </CardDescription>
+      {createMsg && (
+        <Alert className="flex items-center justify-between rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <AlertDescription>{createMsg}</AlertDescription>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreateMsg(null)}
+            className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </Alert>
+      )}
+
+      {/* Global KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-xs text-zinc-500">{t('finance.globalTotal')}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-zinc-900">
+            {formatVnd(globalSummary.totalAmount)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-xs text-zinc-500">{t('finance.globalPaid')}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-emerald-700">
+            {formatVnd(globalSummary.paidAmount)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <p className="text-xs text-zinc-500">{t('finance.globalDebt')}</p>
+          <p
+            className={`mt-1 text-xl font-bold tabular-nums ${
+              globalSummary.remainingDebt > 0
+                ? 'text-rose-600'
+                : 'text-emerald-700'
+            }`}
+          >
+            {formatVnd(globalSummary.remainingDebt)}
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <Alert variant="destructive" className="rounded-xl">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* Master-Detail 2-Column Layout */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+        {/* LEFT MASTER COLUMN */}
+        <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <CardHeader className="px-4 pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm font-semibold tracking-tight text-zinc-900">
+                  {t('finance.studentsPanel', { count: groups.length })}
+                </CardTitle>
+                <CardDescription className="text-[11px] text-zinc-500">
+                  {t('finance.selectStudentHint')}
+                </CardDescription>
+              </div>
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-100 text-zinc-600">
+                <Users className="h-3.5 w-3.5" />
+              </div>
+            </div>
           </CardHeader>
 
-          <CardContent className="space-y-4 pt-0">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <Input
-                  placeholder="Lọc theo mã sinh viên (VD: SV001)..."
-                  value={studentFilter}
-                  onChange={(e) => setStudentFilter(e.target.value)}
-                  className="rounded-xl pr-9 pl-9"
-                />
-                {studentFilter && (
-                  <button
-                    type="button"
-                    onClick={() => setStudentFilter('')}
-                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
-                    title="Xóa bộ lọc"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 outline-none focus:border-zinc-400"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                {activeTab === 'tuitions' ? (
-                  <>
-                    <option value="UNPAID">Chưa đóng</option>
-                    <option value="PARTIAL">Đóng 1 phần</option>
-                    <option value="PAID">Đã đóng đủ</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="SUCCESS">Thành công</option>
-                    <option value="PENDING">Đang chờ</option>
-                    <option value="FAILED">Thất bại</option>
-                    <option value="EXPIRED">Hết hạn</option>
-                  </>
-                )}
-              </select>
+          <CardContent className="space-y-2.5 px-4 pt-0">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={t('students.searchPlaceholder')}
+                className="h-8 rounded-xl pl-8 text-xs"
+              />
             </div>
 
-            {error && (
-              <Alert variant="destructive" className="rounded-xl">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
             {loading ? (
-              <div className="animate-pulse space-y-2.5">
-                <div className="h-10 rounded-xl bg-zinc-100" />
+              <div className="animate-pulse space-y-2">
                 <div className="h-14 rounded-xl bg-zinc-100" />
                 <div className="h-14 rounded-xl bg-zinc-100" />
               </div>
-            ) : activeTab === 'tuitions' ? (
-              <>
-                {/* Mobile tuition cards */}
-                <div className="space-y-3 sm:hidden">
-                  {tuitions.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-zinc-500">
-                      Không có khoản thu phù hợp.
-                    </p>
-                  ) : (
-                    tuitions.map((item) => (
-                      <div
-                        key={item.feeId}
-                        className="space-y-2 rounded-xl border border-zinc-200/70 bg-white p-3.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                              {item.studentId}
-                            </span>
-                            <p className="mt-1 font-medium text-zinc-900">
-                              {item.title}
-                            </p>
-                            <p className="text-xs text-zinc-500">
-                              {item.semester} · Hạn: {item.dueDate}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
-                          >
-                            {tuitionPillMap[item.status].label}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-sm">
-                          <span className="text-xs text-zinc-500">Còn nợ</span>
-                          <span className="font-semibold tabular-nums text-zinc-900">
-                            {formatVnd(item.remainingAmount)}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Desktop tuition table */}
-                <div className="hidden overflow-x-auto rounded-xl border border-zinc-200/70 sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-zinc-50/70">
-                        <TableHead>Mã SV</TableHead>
-                        <TableHead>Khoản thu</TableHead>
-                        <TableHead className="text-right">Còn nợ</TableHead>
-                        <TableHead>Trạng thái</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {tuitions.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={4}
-                            className="py-8 text-center text-sm text-zinc-500"
-                          >
-                            Không có khoản thu phù hợp.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        tuitions.map((item) => (
-                          <TableRow key={item.feeId} className="hover:bg-zinc-50/50">
-                            <TableCell>
-                              <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-indigo-700">
-                                {item.studentId}
-                              </span>
-                            </TableCell>
-                            <TableCell>
-                              <div className="font-medium text-zinc-900">
-                                {item.title}
-                              </div>
-                              <div className="text-xs text-zinc-500">
-                                {item.feeId} · {item.semester} · Hạn:{' '}
-                                {item.dueDate}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-zinc-900">
-                              {formatVnd(item.remainingAmount)}
-                            </TableCell>
-                            <TableCell>
-                              <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
-                              >
-                                {tuitionPillMap[item.status].label}
-                              </span>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+            ) : groups.length === 0 ? (
+              <p className="py-8 text-center text-xs text-zinc-500">
+                {t('students.empty')}
+              </p>
             ) : (
-              <>
-                {/* Mobile payment cards */}
-                <div className="space-y-3 sm:hidden">
-                  {payments.length === 0 ? (
-                    <p className="py-8 text-center text-sm text-zinc-500">
-                      Chưa có giao dịch phù hợp.
-                    </p>
-                  ) : (
-                    payments.map((tx) => (
-                      <div
-                        key={tx.transactionId}
-                        className="space-y-2 rounded-xl border border-zinc-200/70 bg-white p-3.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                              {tx.studentId}
-                            </span>
-                            <p className="mt-1 font-mono text-xs font-semibold text-zinc-800">
-                              {tx.transactionId.slice(0, 16)}...
-                            </p>
-                            <p className="text-xs text-zinc-500">
-                              {tx.method} · {tx.feeId}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${txPillMap[tx.status].className}`}
-                          >
-                            {txPillMap[tx.status].label}
+              <div className="max-h-[540px] space-y-2 overflow-y-auto pr-0.5">
+                {groups.map((group) => {
+                  const isActive = activeGroup?.studentId === group.studentId;
+                  return (
+                    <button
+                      key={group.studentId}
+                      type="button"
+                      onClick={() => {
+                        setSelectedStudentId(group.studentId);
+                        setPage(1);
+                      }}
+                      className={`w-full rounded-xl border p-2.5 text-left transition-colors ${
+                        isActive
+                          ? 'border-zinc-900 bg-zinc-50 shadow-2xs'
+                          : 'border-zinc-200/70 bg-white hover:bg-zinc-50/70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1">
+                          <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                            {group.studentId}
+                          </span>
+                          <span className="truncate rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                            {group.className}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between border-t border-zinc-100 pt-2 text-sm">
-                          <span className="text-xs text-zinc-500">
-                            {tx.gatewayRef || 'Chưa có mã tham chiếu'}
-                          </span>
-                          <span className="font-semibold tabular-nums text-zinc-900">
-                            {formatVnd(tx.amount)}
-                          </span>
-                        </div>
+                        <span className="shrink-0 text-[10px] font-medium text-zinc-500">
+                          {t('finance.itemsCount', { count: group.items.length })}
+                        </span>
                       </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Desktop payment table */}
-                <div className="hidden overflow-x-auto rounded-xl border border-zinc-200/70 sm:block">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-zinc-50/70">
-                        <TableHead>Mã giao dịch</TableHead>
-                        <TableHead>Mã SV</TableHead>
-                        <TableHead className="text-right">Số tiền</TableHead>
-                        <TableHead>Trạng thái</TableHead>
-                        <TableHead>Tham chiếu</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {payments.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={5}
-                            className="py-8 text-center text-sm text-zinc-500"
-                          >
-                            Chưa có giao dịch phù hợp.
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        payments.map((tx) => (
-                          <TableRow key={tx.transactionId} className="hover:bg-zinc-50/50">
-                            <TableCell>
-                              <div className="font-mono text-xs font-semibold text-zinc-800">
-                                {tx.transactionId.slice(0, 14)}...
-                              </div>
-                              <div className="text-xs text-zinc-500">
-                                {tx.method} · {tx.feeId}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-indigo-700">
-                                {tx.studentId}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-zinc-900">
-                              {formatVnd(tx.amount)}
-                            </TableCell>
-                            <TableCell>
-                              <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${txPillMap[tx.status].className}`}
-                              >
-                                {txPillMap[tx.status].label}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-xs tabular-nums text-zinc-500">
-                              {tx.gatewayRef || '—'}
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+                      <p className="mt-1 truncate text-xs font-semibold text-zinc-900">
+                        {group.fullName}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-500">
+                          {group.items.filter((i) => i.status === 'PAID').length}/
+                          {group.items.length} {t('status.PAID').toLowerCase()}
+                        </span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            group.remainingDebt > 0
+                              ? 'text-rose-600'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {group.remainingDebt > 0
+                            ? `${t('fields.remainingDebt')}: ${formatVnd(group.remainingDebt)}`
+                            : t('status.PAID')}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </CardContent>
         </Card>
 
-        <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-          <CardHeader className="pb-4">
-            <div className="flex items-center justify-between gap-3">
+        {/* RIGHT DETAIL COLUMN */}
+        <Card className="min-w-0 rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <CardHeader className="space-y-3 pb-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
-                  Tạo khoản thu mới
+                  {activeGroup
+                    ? `${activeGroup.studentId} · ${activeGroup.fullName}`
+                    : t('financeCard.title')}
                 </CardTitle>
                 <CardDescription className="mt-0.5 text-xs text-zinc-500">
-                  Phát hành khoản học phí mới cho sinh viên
+                  {activeGroup
+                    ? `${t('fields.className')} ${activeGroup.className} · ${t('fields.cohort')} ${activeGroup.cohort}`
+                    : t('finance.selectStudentHint')}
                 </CardDescription>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {activeSemesters.length > 0 && (
+                  <select
+                    aria-label={t('fields.semester')}
+                    value={effectiveSemester}
+                    onChange={(e) => {
+                      setSemesterFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+                  >
+                    <option value="ALL">{t('common.allSemesters')}</option>
+                    {activeSemesters.map((sem) => (
+                      <option key={sem} value={sem}>
+                        {sem}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {statusTabs.map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-zinc-900 text-white'
+                        : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeGroup && (
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
+                  <p className="text-[11px] text-zinc-500">{t('fields.totalMustPay')}</p>
+                  <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-900">
+                    {formatVnd(activeGroup.totalAmount)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
+                  <p className="text-[11px] text-zinc-500">{t('fields.paidAmount')}</p>
+                  <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
+                    {formatVnd(activeGroup.paidAmount)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
+                  <p className="text-[11px] text-zinc-500">{t('fields.remainingDebt')}</p>
+                  <p
+                    className={`mt-0.5 text-sm font-bold tabular-nums ${
+                      activeGroup.remainingDebt > 0
+                        ? 'text-rose-600'
+                        : 'text-emerald-700'
+                    }`}
+                  >
+                    {formatVnd(activeGroup.remainingDebt)}
+                  </p>
+                </div>
+              </div>
+            )}
+          </CardHeader>
+
+          <CardContent className="space-y-3 pt-0">
+            {loading ? (
+              <div className="animate-pulse space-y-2.5">
+                <div className="h-14 rounded-xl bg-zinc-100" />
+                <div className="h-14 rounded-xl bg-zinc-100" />
+                <div className="h-14 rounded-xl bg-zinc-100" />
+              </div>
+            ) : !activeGroup || paginatedItems.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-center text-sm text-zinc-500">
+                <Wallet className="mb-2 h-8 w-8 text-zinc-300" />
+                {t('finance.empty')}
+              </div>
+            ) : (
+              <>
+                {/* Mobile cards */}
+                <div className="space-y-2.5 md:hidden">
+                  {paginatedItems.map((item) => (
+                    <div
+                      key={item.feeId}
+                      className="space-y-1.5 rounded-xl border border-zinc-200/70 bg-white p-3.5 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-zinc-900">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-zinc-500">
+                            {item.feeId} · {item.semester} · {t('financeCard.duePrefix')}: {item.dueDate}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium ${tuitionPillMap[item.status].className}`}
+                        >
+                          {t(`status.${item.status}`)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-zinc-100 pt-2">
+                        <span className="text-zinc-500">
+                          {t('financeCard.totalPrefix')}: {formatVnd(item.amount)}
+                        </span>
+                        <span
+                          className={`font-bold tabular-nums ${
+                            item.remainingAmount > 0
+                              ? 'text-rose-600'
+                              : 'text-emerald-700'
+                          }`}
+                        >
+                          {t('fields.remainingDebt')}: {formatVnd(item.remainingAmount)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop 5-column table */}
+                <div className="hidden rounded-xl border border-zinc-200/70 md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-zinc-50/70">
+                        <TableHead>{t('home.feeItemCol')}</TableHead>
+                        <TableHead>{t('fields.dueDate')}</TableHead>
+                        <TableHead className="text-right">{t('fields.totalAmount')}</TableHead>
+                        <TableHead className="pr-6 text-right">
+                          {t('fields.remainingDebt')}
+                        </TableHead>
+                        <TableHead className="text-center">
+                          {t('fields.status')}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedItems.map((item) => (
+                        <TableRow
+                          key={item.feeId}
+                          className="text-xs hover:bg-zinc-50/50"
+                        >
+                          <TableCell>
+                            <div className="font-medium text-zinc-900">
+                              {item.title}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-zinc-500">
+                              {item.feeId} · {item.semester}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-zinc-500">
+                            {item.dueDate}
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap tabular-nums text-zinc-600">
+                            {formatVnd(item.amount)}
+                          </TableCell>
+                          <TableCell
+                            className={`pr-6 text-right font-semibold whitespace-nowrap tabular-nums ${
+                              item.remainingAmount > 0
+                                ? 'text-rose-600'
+                                : 'text-zinc-900'
+                            }`}
+                          >
+                            {formatVnd(item.remainingAmount)}
+                          </TableCell>
+                          <TableCell className="text-center whitespace-nowrap">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tuitionPillMap[item.status].className}`}
+                            >
+                              {t(`status.${item.status}`)}
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-1 text-xs text-zinc-500">
+                    <span>
+                      {t('common.pageOf', { page: safePage, total: totalPages })} ({filteredItems.length})
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 rounded-lg px-2 text-xs"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        {t('common.prev')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 rounded-lg px-2 text-xs"
+                        disabled={safePage >= totalPages}
+                        onClick={() =>
+                          setPage((p) => Math.min(totalPages, p + 1))
+                        }
+                      >
+                        {t('common.next')}
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Create Tuition Modal */}
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/45 p-4 backdrop-blur-xs">
+          <div className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="absolute top-4 right-4 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-4 flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
                 <Plus className="h-4 w-4" />
               </div>
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900">
+                  {t('finance.createTuition')}
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  {t('finance.createTuitionDesc')}
+                </p>
+              </div>
             </div>
-          </CardHeader>
 
-          <CardContent className="pt-0">
             <form
               onSubmit={handleSubmit(onCreateTuition)}
               className="space-y-3.5"
             >
               {createErr && (
                 <Alert variant="destructive" className="rounded-xl">
+                  <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{createErr}</AlertDescription>
-                </Alert>
-              )}
-              {createMsg && (
-                <Alert className="flex items-center justify-between rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <AlertDescription>{createMsg}</AlertDescription>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCreateMsg(null)}
-                    className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
                 </Alert>
               )}
 
               <div className="space-y-1">
                 <Label className="text-xs font-medium text-zinc-700">
-                  Mã sinh viên
+                  {t('fields.studentId')}
                 </Label>
                 <Input
                   className="rounded-xl"
-                  placeholder="VD: SV001"
+                  placeholder="SV001"
                   {...register('studentId')}
                 />
                 {errors.studentId && (
@@ -565,10 +798,35 @@ export function FinanceManagePage() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium text-zinc-700">
-                  Học kỳ
-                </Label>
-                <Input className="rounded-xl" {...register('semester')} />
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-medium text-zinc-700">
+                    {t('fields.semester')}
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSemesterErr(null);
+                      setSemesterOpen(true);
+                    }}
+                    className="text-[11px] font-medium text-indigo-600 hover:underline"
+                  >
+                    + {t('finance.addSemester')}
+                  </button>
+                </div>
+                <select
+                  className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900 outline-none focus:border-indigo-500"
+                  {...register('semester')}
+                >
+                  {semesters.length === 0 ? (
+                    <option value="HK1 2025-2026">HK1 2025-2026</option>
+                  ) : (
+                    semesters.map((sem) => (
+                      <option key={sem.id} value={sem.name}>
+                        {sem.name}
+                      </option>
+                    ))
+                  )}
+                </select>
                 {errors.semester && (
                   <p className="text-xs text-red-600">
                     {errors.semester.message}
@@ -578,11 +836,10 @@ export function FinanceManagePage() {
 
               <div className="space-y-1">
                 <Label className="text-xs font-medium text-zinc-700">
-                  Tên khoản thu
+                  {t('fields.feeTitle')}
                 </Label>
                 <Input
                   className="rounded-xl"
-                  placeholder="VD: Học phí học kỳ phụ"
                   {...register('title')}
                 />
                 {errors.title && (
@@ -590,50 +847,147 @@ export function FinanceManagePage() {
                 )}
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-medium text-zinc-700">
-                  Số tiền (VND)
-                </Label>
-                <Input
-                  className="rounded-xl tabular-nums"
-                  type="number"
-                  step="1000"
-                  {...register('amount', { valueAsNumber: true })}
-                />
-                {errors.amount && (
-                  <p className="text-xs text-red-600">
-                    {errors.amount.message}
-                  </p>
-                )}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-zinc-700">
+                    {t('fields.amount')} (VND)
+                  </Label>
+                  <Input
+                    type="number"
+                    className="rounded-xl tabular-nums"
+                    {...register('amount', { valueAsNumber: true })}
+                  />
+                  {errors.amount && (
+                    <p className="text-xs text-red-600">
+                      {errors.amount.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs font-medium text-zinc-700">
+                    {t('fields.dueDate')}
+                  </Label>
+                  <Input
+                    type="date"
+                    className="rounded-xl tabular-nums"
+                    {...register('dueDate')}
+                  />
+                  {errors.dueDate && (
+                    <p className="text-xs text-red-600">
+                      {errors.dueDate.message}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <Label className="text-xs font-medium text-zinc-700">
-                  Hạn đóng
-                </Label>
-                <Input
-                  type="date"
-                  className="rounded-xl tabular-nums"
-                  {...register('dueDate')}
-                />
-                {errors.dueDate && (
-                  <p className="text-xs text-red-600">
-                    {errors.dueDate.message}
-                  </p>
-                )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  className="rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? t('common.saving') : t('finance.createTuition')}
+                </Button>
               </div>
-
-              <Button
-                type="submit"
-                className="w-full rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? 'Đang tạo...' : 'Tạo khoản thu'}
-              </Button>
             </form>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Semester Modal */}
+      {semesterOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/45 p-4 backdrop-blur-xs">
+          <div className="relative w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl">
+            <button
+              type="button"
+              onClick={() => setSemesterOpen(false)}
+              className="absolute top-4 right-4 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mb-4">
+              <h2 className="text-base font-semibold text-zinc-900">
+                {t('finance.addSemesterTitle')}
+              </h2>
+              <p className="text-xs text-zinc-500">
+                {t('finance.addSemesterDesc')}
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleSubmitSem(onCreateSemester)}
+              className="space-y-3.5"
+            >
+              {semesterErr && (
+                <Alert variant="destructive" className="rounded-xl">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{semesterErr}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-zinc-700">
+                  {t('fields.semester')}
+                </Label>
+                <Input
+                  className="rounded-xl"
+                  placeholder="HK3 2025-2026"
+                  {...registerSem('name')}
+                />
+                {semErrors.name && (
+                  <p className="text-xs text-red-600">
+                    {semErrors.name.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-medium text-zinc-700">
+                  {t('fields.academicYear')}
+                </Label>
+                <Input
+                  className="rounded-xl"
+                  placeholder="2025-2026"
+                  {...registerSem('academicYear')}
+                />
+                {semErrors.academicYear && (
+                  <p className="text-xs text-red-600">
+                    {semErrors.academicYear.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="rounded-xl"
+                  onClick={() => setSemesterOpen(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  className="rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
+                  disabled={semSubmitting}
+                >
+                  {semSubmitting ? t('common.saving') : t('finance.addSemester')}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

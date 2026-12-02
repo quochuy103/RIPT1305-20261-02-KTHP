@@ -1,4 +1,5 @@
 import { AlertCircle, BookMarked, CheckCircle2, Clock } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Card,
@@ -23,16 +24,17 @@ export function StudentLearningCard({
   state: SliceResult<LearningRecordsResponse>;
   columns?: 1 | 2;
 }) {
+  const { t } = useTranslation();
   return (
     <Card className="rounded-2xl border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base font-semibold tracking-tight text-zinc-900">
-              Thông tin học tập
+              {t('learningCard.title')}
             </CardTitle>
             <CardDescription className="mt-0.5 text-xs text-zinc-500">
-              Tiến độ tín chỉ và kết quả các học phần
+              {t('learningCard.subtitle')}
             </CardDescription>
           </div>
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
@@ -56,7 +58,7 @@ export function StudentLearningCard({
         {!state.loading && state.error && (
           <Alert variant="destructive" className="rounded-xl">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Không thể tải dữ liệu học tập</AlertTitle>
+            <AlertTitle>{t('learningCard.errDefault')}</AlertTitle>
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>
         )}
@@ -65,21 +67,27 @@ export function StudentLearningCard({
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/60 p-3.5">
-                <p className="text-xs text-zinc-500">Tín chỉ tích lũy</p>
+                <p className="text-xs text-zinc-500">{t('home.completedCredits')}</p>
                 <p className="mt-1 text-base font-bold tabular-nums text-indigo-600">
-                  {state.data.summary.completedCredits} tín chỉ
+                  {t('learningCard.creditsValue', {
+                    count: state.data.summary.completedCredits,
+                  })}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/60 p-3.5">
-                <p className="text-xs text-zinc-500">Đang theo học</p>
+                <p className="text-xs text-zinc-500">{t('home.inProgressCredits')}</p>
                 <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
-                  {state.data.summary.inProgressCredits} tín chỉ
+                  {t('learningCard.creditsValue', {
+                    count: state.data.summary.inProgressCredits,
+                  })}
                 </p>
               </div>
               <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/60 p-3.5">
-                <p className="text-xs text-zinc-500">Tổng học phần</p>
+                <p className="text-xs text-zinc-500">{t('learningCard.totalCourses')}</p>
                 <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
-                  {state.data.summary.totalCourses} môn
+                  {t('learningCard.coursesValue', {
+                    count: state.data.summary.totalCourses,
+                  })}
                 </p>
               </div>
             </div>
@@ -108,7 +116,7 @@ export function StudentLearningCard({
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
                         <Clock className="h-3 w-3" />
-                        Đang học
+                        {t('status.IN_PROGRESS')}
                       </span>
                     )}
                   </div>
@@ -117,7 +125,7 @@ export function StudentLearningCard({
                     {course.courseName}
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    {course.credits} tín chỉ · {course.semester}
+                    {t('learningCard.creditsValue', { count: course.credits })} · {course.semester}
                   </p>
                 </div>
               ))}

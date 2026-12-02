@@ -1,4 +1,5 @@
 import type {
+  CreateSemesterFormValues,
   CreateStudentFormValues,
   CreateTuitionFormValues,
   LoginFormValues,
@@ -6,11 +7,14 @@ import type {
 } from './schemas';
 import { useAuthStore } from '@/stores/useAuthStore';
 import type {
+  ChangePasswordResponse,
+  InvoiceDetail,
   LearningRecordsResponse,
   LoginResponse,
-  ChangePasswordResponse,
   PaymentInitResponse,
   PaymentTransaction,
+  SemesterItem,
+  SendInvoiceEmailResponse,
   Student,
   TuitionItem,
   TuitionResponse,
@@ -159,9 +163,33 @@ export const portalApi = {
       body: JSON.stringify(payload),
     }),
 
-  getTuitionsByStudentId: (studentId: string) =>
-    requestBff<TuitionResponse>(
-      `/finance/tuitions/${encodeURIComponent(studentId.trim().toUpperCase())}`,
+  getTuitionsByStudentId: (studentId: string, semester?: string) => {
+    const qs =
+      semester && semester !== 'ALL'
+        ? `?semester=${encodeURIComponent(semester)}`
+        : '';
+    return requestBff<TuitionResponse>(
+      `/finance/tuitions/${encodeURIComponent(studentId.trim().toUpperCase())}${qs}`,
+    );
+  },
+
+  getStudentPayments: (studentId: string) =>
+    requestBff<PaymentTransaction[]>(
+      `/finance/payments/student/${encodeURIComponent(studentId.trim().toUpperCase())}`,
+    ),
+
+  getPaymentInvoice: (transactionId: string) =>
+    requestBff<InvoiceDetail>(
+      `/finance/payments/${encodeURIComponent(transactionId)}/invoice`,
+    ),
+
+  sendInvoiceEmail: (transactionId: string, email?: string) =>
+    requestBff<SendInvoiceEmailResponse>(
+      `/finance/payments/${encodeURIComponent(transactionId)}/send-invoice-email`,
+      {
+        method: 'POST',
+        body: JSON.stringify(email ? { email } : {}),
+      },
     ),
 
   initOneTimePayment: (
@@ -188,4 +216,12 @@ export const portalApi = {
     const qs = params.toString() ? `?${params.toString()}` : '';
     return requestBff<PaymentTransaction[]>(`/finance/payments${qs}`);
   },
+
+  getSemesters: () => requestBff<SemesterItem[]>('/finance/semesters'),
+
+  createSemester: (payload: CreateSemesterFormValues) =>
+    requestBff<SemesterItem>('/finance/semesters', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

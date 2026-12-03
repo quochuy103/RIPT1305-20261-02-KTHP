@@ -32,6 +32,7 @@ import {
 import { useStudentPortal } from '@/hooks/useStudentPortal';
 import { portalApi } from '@/lib/api';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { usePortalStore } from '@/stores/usePortalStore';
 import type { PaymentInitResponse, PaymentTransaction } from '@/types/portal';
 
 type StudentTab = 'overview' | 'learning' | 'finance' | 'history';
@@ -147,31 +148,50 @@ export function StudentPortalPage() {
     URL.revokeObjectURL(url);
   };
 
-  const loadPayments = useCallback(async () => {
-    setPaymentsLoading(true);
-    setPaymentsError(null);
-    try {
-      const list = await portalApi.getStudentPayments(studentId);
-      setPayments(list);
-    } catch (err) {
-      setPaymentsError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tải lịch sử giao dịch.',
-      );
-    } finally {
-      setPaymentsLoading(false);
-    }
-  }, [studentId]);
+  const getValidPayments = usePortalStore((s) => s.getValidPayments);
+  const setPaymentsCache = usePortalStore((s) => s.setPaymentsCache);
+  const invalidatePayments = usePortalStore((s) => s.invalidatePayments);
+  const invalidateFinanceList = usePortalStore((s) => s.invalidateFinanceList);
+
+  const loadPayments = useCallback(
+    async (forceRefresh = false) => {
+      if (!forceRefresh) {
+        const cached = getValidPayments(studentId);
+        if (cached) {
+          setPayments(cached);
+          setPaymentsLoading(false);
+          setPaymentsError(null);
+          return;
+        }
+      }
+      setPaymentsLoading(true);
+      setPaymentsError(null);
+      try {
+        const list = await portalApi.getStudentPayments(studentId);
+        setPayments(list);
+        setPaymentsCache(studentId, list);
+      } catch (err) {
+        setPaymentsError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải lịch sử giao dịch.',
+        );
+      } finally {
+        setPaymentsLoading(false);
+      }
+    },
+    [studentId, getValidPayments, setPaymentsCache],
+  );
 
   useEffect(() => {
-    void loadPayments();
+    void loadPayments(false);
   }, [loadPayments]);
 
   const handleManualRefresh = () => {
     setPaidNotice(null);
+    invalidatePayments(studentId);
     void refresh();
-    void loadPayments();
+    void loadPayments(true);
   };
 
   const handleStartPayment = async (feeId: string) => {
@@ -494,8 +514,10 @@ export function StudentPortalPage() {
             message: `Thanh toán thành công${qrSession ? ` khoản "${qrSession.title}"` : ''}!`,
             transactionId: qrSession?.transactionId,
           });
+          invalidatePayments(studentId);
+          invalidateFinanceList();
           void refresh();
-          void loadPayments();
+          void loadPayments(true);
         }}
       />
 

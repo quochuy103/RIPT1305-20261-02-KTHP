@@ -27,19 +27,29 @@ export function StudentLookupForm({
 }: StudentLookupFormProps) {
   const { t } = useTranslation();
   const recentSearches = usePortalStore((s) => s.recentSearches);
+  const getValidStudentsList = usePortalStore((s) => s.getValidStudentsList);
+  const setStudentsListCache = usePortalStore((s) => s.setStudentsListCache);
   const onSubmitRef = useRef(onSubmitStudentId);
   onSubmitRef.current = onSubmitStudentId;
 
   const normalizedInitial = initialStudentId.trim().toUpperCase();
   const lastSubmittedRef = useRef(normalizedInitial);
-  const [allStudents, setAllStudents] = useState<Student[]>([]);
+  const [allStudents, setAllStudents] = useState<Student[]>(
+    () => getValidStudentsList() ?? [],
+  );
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   useEffect(() => {
+    const cached = getValidStudentsList();
+    if (cached) {
+      setAllStudents(cached);
+      return;
+    }
     let active = true;
     portalApi
       .getStudents()
       .then((list) => {
+        setStudentsListCache(list);
         if (active) setAllStudents(list);
       })
       .catch(() => {
@@ -48,7 +58,7 @@ export function StudentLookupForm({
     return () => {
       active = false;
     };
-  }, []);
+  }, [getValidStudentsList, setStudentsListCache]);
 
   const {
     register,

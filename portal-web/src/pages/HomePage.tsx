@@ -78,6 +78,9 @@ function getInitials(fullName: string) {
 export function HomePage() {
   const { t } = useTranslation();
   const storedId = usePortalStore((s) => s.selectedStudentId);
+  const invalidateStudentsList = usePortalStore(
+    (s) => s.invalidateStudentsList,
+  );
   const [activeId, setActiveId] = useState(storedId || 'SV001');
 
   const { academic, learning, isRefreshing, refresh } =
@@ -220,6 +223,7 @@ export function HomePage() {
       setNewCourseName('');
       setNewCourseScore('');
       setAddCourseOpen(false);
+      invalidateStudentsList();
       setUpdateMsg(t('home.courseAdded'));
       await refresh();
     } catch (err) {
@@ -262,6 +266,7 @@ export function HomePage() {
         status: nextStatus,
       });
       setEditingCourseId(null);
+      invalidateStudentsList();
       setUpdateMsg(t('home.courseUpdated'));
       await refresh();
     } catch (err) {
@@ -278,6 +283,7 @@ export function HomePage() {
     setCourseErr(null);
     try {
       await portalApi.deleteLearningRecord(student.studentId, recordId);
+      invalidateStudentsList();
       setUpdateMsg(t('home.courseDeleted'));
       await refresh();
     } catch (err) {
@@ -354,6 +360,7 @@ export function HomePage() {
     setUpdateErr(null);
     try {
       await portalApi.updateStudent(activeId, values);
+      invalidateStudentsList();
       setUpdateMsg(`Đã cập nhật thông tin đào tạo cho ${activeId}.`);
       setEditing(false);
       await refresh();

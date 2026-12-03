@@ -49,6 +49,13 @@ export function useStudentPortal(studentId?: string) {
             httpStatus: cached.academicStatus,
             fromCache: true,
           });
+          setLearning({
+            data: cached.learning,
+            loading: false,
+            error: cached.learningError,
+            httpStatus: cached.learningStatus,
+            fromCache: true,
+          });
           setFinance({
             data: cached.tuition,
             loading: false,
@@ -56,34 +63,6 @@ export function useStudentPortal(studentId?: string) {
             httpStatus: cached.financeStatus,
             fromCache: true,
           });
-          // Tải thêm learning records song song
-          setLearning((prev) => ({ ...prev, loading: true, error: null }));
-          try {
-            const learnData = await portalApi.getLearningRecords(normalized);
-            if (reqId === requestSeqRef.current) {
-              setLearning({
-                data: learnData,
-                loading: false,
-                error: null,
-                httpStatus: 200,
-                fromCache: false,
-              });
-            }
-          } catch (err) {
-            if (reqId === requestSeqRef.current) {
-              const status = err instanceof ApiClientError ? err.status : 500;
-              setLearning({
-                data: null,
-                loading: false,
-                error:
-                  err instanceof Error
-                    ? err.message
-                    : 'Không thể tải thông tin học tập.',
-                httpStatus: status,
-                fromCache: false,
-              });
-            }
-          }
           return;
         }
       }
@@ -195,9 +174,12 @@ export function useStudentPortal(studentId?: string) {
 
       setCacheEntry(normalized, {
         student: nextStudent,
+        learning: nextLearning,
         tuition: nextTuition,
         academicError: acadError,
         academicStatus: acadStatus,
+        learningError: learnError,
+        learningStatus: learnStatus,
         financeError: finError,
         financeStatus: finStatus,
         cachedAt: Date.now(),

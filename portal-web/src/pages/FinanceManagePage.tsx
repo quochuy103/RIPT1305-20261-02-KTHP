@@ -128,35 +128,58 @@ export function FinanceManagePage() {
     },
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [tuitionList, studentList, semesterList] = await Promise.all([
-        portalApi.getAllTuitions(),
-        portalApi.getStudents().catch(() => [] as Student[]),
-        portalApi.getSemesters().catch(() => [] as SemesterItem[]),
-      ]);
-      const map: Record<string, Student> = {};
-      for (const sv of studentList) {
-        map[sv.studentId] = sv;
+  const getValidFinanceList = usePortalStore((s) => s.getValidFinanceList);
+  const setFinanceListCache = usePortalStore((s) => s.setFinanceListCache);
+  const invalidateFinanceList = usePortalStore((s) => s.invalidateFinanceList);
+
+  const loadData = useCallback(
+    async (forceRefresh = false) => {
+      if (!forceRefresh) {
+        const cached = getValidFinanceList();
+        if (cached) {
+          const map: Record<string, Student> = {};
+          for (const sv of cached.students) {
+            map[sv.studentId] = sv;
+          }
+          setStudentsMap(map);
+          setTuitions(cached.tuitions);
+          setSemesters(cached.semesters);
+          setLoading(false);
+          setError(null);
+          return;
+        }
       }
-      setStudentsMap(map);
-      setTuitions(tuitionList);
-      setSemesters(semesterList);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tải danh sách khoản thu.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setLoading(true);
+      setError(null);
+      try {
+        const [tuitionList, studentList, semesterList] = await Promise.all([
+          portalApi.getAllTuitions(),
+          portalApi.getStudents().catch(() => [] as Student[]),
+          portalApi.getSemesters().catch(() => [] as SemesterItem[]),
+        ]);
+        const map: Record<string, Student> = {};
+        for (const sv of studentList) {
+          map[sv.studentId] = sv;
+        }
+        setStudentsMap(map);
+        setTuitions(tuitionList);
+        setSemesters(semesterList);
+        setFinanceListCache(tuitionList, studentList, semesterList);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách khoản thu.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getValidFinanceList, setFinanceListCache],
+  );
 
   useEffect(() => {
-    void loadData();
+    void loadData(false);
   }, [loadData]);
 
   const globalSummary = useMemo(() => {
@@ -248,6 +271,7 @@ export function FinanceManagePage() {
     try {
       const created = await portalApi.createTuition(values);
       usePortalStore.getState().invalidateStudent(created.studentId);
+      invalidateFinanceList();
       setCreateMsg(
         `Đã tạo khoản thu ${created.feeId} cho sinh viên ${created.studentId}.`,
       );
@@ -255,7 +279,7 @@ export function FinanceManagePage() {
       setPage(1);
       reset({ ...values, title: '' });
       setCreateOpen(false);
-      void loadData();
+      void loadData(true);
     } catch (err) {
       setCreateErr(
         err instanceof Error ? err.message : 'Không thể tạo khoản thu mới.',
@@ -267,6 +291,7 @@ export function FinanceManagePage() {
     setSemesterErr(null);
     try {
       const created = await portalApi.createSemester(values);
+      invalidateFinanceList();
       setSemesters((prev) => [created, ...prev]);
       setValue('semester', created.name, { shouldValidate: true });
       setCreateMsg(`Đã thêm học kỳ "${created.name}".`);
@@ -337,7 +362,10 @@ export function FinanceManagePage() {
             size="sm"
             disabled={loading}
             className="gap-1.5 rounded-xl bg-white"
-            onClick={() => void loadData()}
+            onClick={() => {
+              invalidateFinanceList();
+              void loadData(true);
+            }}
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}

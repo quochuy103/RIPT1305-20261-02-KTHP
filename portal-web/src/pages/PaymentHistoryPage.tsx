@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/table';
 import { useDebounce } from '@/hooks/useDebounce';
 import { portalApi } from '@/lib/api';
+import { usePortalStore } from '@/stores/usePortalStore';
 import type {
   PaymentTransaction,
   PaymentTxStatus,
@@ -79,33 +80,55 @@ export function PaymentHistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [invoiceTxId, setInvoiceTxId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [paymentList, studentList] = await Promise.all([
-        portalApi.getPayments(),
-        portalApi.getStudents().catch(() => [] as Student[]),
-      ]);
-      const map: Record<string, Student> = {};
-      for (const sv of studentList) {
-        map[sv.studentId] = sv;
+  const getValidAllPayments = usePortalStore((s) => s.getValidAllPayments);
+  const setAllPaymentsCache = usePortalStore((s) => s.setAllPaymentsCache);
+  const invalidateAllPayments = usePortalStore((s) => s.invalidateAllPayments);
+
+  const loadData = useCallback(
+    async (forceRefresh = false) => {
+      if (!forceRefresh) {
+        const cached = getValidAllPayments();
+        if (cached) {
+          const map: Record<string, Student> = {};
+          for (const sv of cached.students) {
+            map[sv.studentId] = sv;
+          }
+          setStudentsMap(map);
+          setPayments(cached.payments);
+          setLoading(false);
+          setError(null);
+          return;
+        }
       }
-      setStudentsMap(map);
-      setPayments(paymentList);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tải lịch sử giao dịch.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setLoading(true);
+      setError(null);
+      try {
+        const [paymentList, studentList] = await Promise.all([
+          portalApi.getPayments(),
+          portalApi.getStudents().catch(() => [] as Student[]),
+        ]);
+        const map: Record<string, Student> = {};
+        for (const sv of studentList) {
+          map[sv.studentId] = sv;
+        }
+        setStudentsMap(map);
+        setPayments(paymentList);
+        setAllPaymentsCache(paymentList, studentList);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải lịch sử giao dịch.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [getValidAllPayments, setAllPaymentsCache],
+  );
 
   useEffect(() => {
-    void loadData();
+    void loadData(false);
   }, [loadData]);
 
   const groups = useMemo<StudentPaymentGroup[]>(() => {
@@ -199,7 +222,10 @@ export function PaymentHistoryPage() {
           size="sm"
           disabled={loading}
           className="w-full gap-1.5 rounded-xl bg-white sm:w-auto"
-          onClick={() => void loadData()}
+          onClick={() => {
+            invalidateAllPayments();
+            void loadData(true);
+          }}
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}

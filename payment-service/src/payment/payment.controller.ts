@@ -5,7 +5,6 @@ import {
   Header,
   Param,
   Post,
-  Query,
 } from '@nestjs/common';
 import { PaymentService, type PaymentSession } from './payment.service';
 
@@ -13,6 +12,14 @@ const formatVnd = (amount: number) =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
     amount,
   );
+
+const escapeHtml = (value: string | number | null | undefined): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 @Controller()
 export class PaymentController {
@@ -30,68 +37,11 @@ export class PaymentController {
 
   @Get('pay/:transactionId/submit')
   @Header('Content-Type', 'text/html; charset=utf-8')
-  async submitViaGet(
+  redirectSubmitToCheckout(
     @Param('transactionId') transactionId: string,
-    @Query('outcome') outcomeQuery?: string,
-  ): Promise<string> {
-    const outcome = outcomeQuery === 'FAILED' ? 'FAILED' : 'SUCCESS';
-    try {
-      const result = await this.paymentService.submitPayment(
-        transactionId,
-        outcome,
-      );
-      const isOk = result.status === 'SUCCESS';
-      return `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${isOk ? 'Thanh toán thành công' : 'Thanh toán thất bại'}</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; margin: 0; padding: 24px 16px; color: #0f172a; }
-    .card { max-width: 420px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 10px 25px rgba(15,23,42,0.08); }
-    .icon { font-size: 48px; margin-bottom: 12px; }
-    h1 { font-size: 20px; margin: 0 0 8px; color: ${isOk ? '#15803d' : '#b91c1c'}; }
-    p { font-size: 14px; color: #475569; margin: 6px 0; }
-    .ref { margin-top: 14px; display: inline-block; padding: 6px 12px; border-radius: 999px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 600; color: #334155; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <div class="icon">${isOk ? '✅' : '❌'}</div>
-    <h1>${isOk ? 'Thanh toán thành công!' : 'Thanh toán thất bại'}</h1>
-    <p>Mã giao dịch: <strong>${transactionId}</strong></p>
-    <p>Hệ thống Portal trên máy tính đã được cập nhật tự động.</p>
-    <div class="ref">Mã tham chiếu: ${result.gatewayRef}</div>
-  </div>
-</body>
-</html>`;
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Không thể xử lý giao dịch hoặc mã QR đã được sử dụng.';
-      return `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Thông báo giao dịch</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #f1f5f9; margin: 0; padding: 24px 16px; color: #0f172a; }
-    .card { max-width: 420px; margin: 32px auto; background: #fff; border-radius: 16px; padding: 28px 24px; text-align: center; box-shadow: 0 10px 25px rgba(15,23,42,0.08); }
-    h1 { font-size: 18px; color: #b45309; margin: 0 0 8px; }
-    p { font-size: 14px; color: #475569; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>Không thể thực hiện giao dịch</h1>
-    <p>${msg}</p>
-  </div>
-</body>
-</html>`;
-    }
+  ): string {
+    const safeId = encodeURIComponent(transactionId);
+    return `<!DOCTYPE html><html lang="vi"><head><meta http-equiv="refresh" content="0;url=/pay/${safeId}" /></head><body><script>window.location.replace('/pay/${safeId}');</script></body></html>`;
   }
 
   @Post('pay/:transactionId/submit')
@@ -137,13 +87,13 @@ export class PaymentController {
 </head>
 <body>
   <div class="card">
-    <span class="badge">One-Time QR · ${session.status}</span>
+    <span class="badge">One-Time QR · ${escapeHtml(session.status)}</span>
     <h1>Xác nhận thanh toán học phí</h1>
-    <div class="amount">${formatVnd(session.amount)}</div>
-    <div class="row"><span class="label">Mã sinh viên</span><span class="val">${session.studentId}</span></div>
-    <div class="row"><span class="label">Khoản thu</span><span class="val">${session.title}</span></div>
-    <div class="row"><span class="label">Nội dung CK</span><span class="val">${session.transferContent}</span></div>
-    <div class="row"><span class="label">Mã giao dịch</span><span class="val">${session.transactionId}</span></div>
+    <div class="amount">${escapeHtml(formatVnd(session.amount))}</div>
+    <div class="row"><span class="label">Mã sinh viên</span><span class="val">${escapeHtml(session.studentId)}</span></div>
+    <div class="row"><span class="label">Khoản thu</span><span class="val">${escapeHtml(session.title)}</span></div>
+    <div class="row"><span class="label">Nội dung CK</span><span class="val">${escapeHtml(session.transferContent)}</span></div>
+    <div class="row"><span class="label">Mã giao dịch</span><span class="val">${escapeHtml(session.transactionId)}</span></div>
 
     <div id="result"></div>
     ${
@@ -153,7 +103,7 @@ export class PaymentController {
              <button class="btn-fail" onclick="submitPay('FAILED')">Giả lập thanh toán thất bại</button>
            </div>`
         : `<div class="msg ${session.status === 'SUCCESS' ? 'ok' : 'err'}">
-             Giao dịch đã ở trạng thái: ${session.status}. Mã QR chỉ sử dụng 1 lần.
+             Giao dịch đã ở trạng thái: ${escapeHtml(session.status)}. Mã QR chỉ sử dụng 1 lần.
            </div>`
     }
   </div>
@@ -163,7 +113,7 @@ export class PaymentController {
       btns.forEach(b => b.disabled = true);
       const resBox = document.getElementById('result');
       try {
-        const res = await fetch('/pay/${session.transactionId}/submit', {
+        const res = await fetch('/pay/${encodeURIComponent(session.transactionId)}/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ outcome })

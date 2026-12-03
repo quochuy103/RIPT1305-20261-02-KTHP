@@ -2,7 +2,15 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaymentTransactionEntity } from './entities/payment-transaction.entity';
+import { SemesterEntity } from './entities/semester.entity';
 import { TuitionEntity } from './entities/tuition.entity';
+
+const MOCK_SEMESTERS: Array<Omit<SemesterEntity, 'id'>> = [
+  { name: 'HK1 2024-2025', academicYear: '2024-2025', isActive: 1 },
+  { name: 'HK2 2024-2025', academicYear: '2024-2025', isActive: 1 },
+  { name: 'HK1 2025-2026', academicYear: '2025-2026', isActive: 1 },
+  { name: 'HK2 2025-2026', academicYear: '2025-2026', isActive: 1 },
+];
 
 const MOCK_TUITIONS: TuitionEntity[] = [
   {
@@ -113,9 +121,17 @@ export class TuitionsSeed implements OnModuleInit {
     private readonly tuitionRepo: Repository<TuitionEntity>,
     @InjectRepository(PaymentTransactionEntity)
     private readonly paymentRepo: Repository<PaymentTransactionEntity>,
+    @InjectRepository(SemesterEntity)
+    private readonly semesterRepo: Repository<SemesterEntity>,
   ) {}
 
   async onModuleInit() {
+    const semCount = await this.semesterRepo.count();
+    if (semCount === 0) {
+      await this.semesterRepo.save(MOCK_SEMESTERS);
+      console.log(`Seeded ${MOCK_SEMESTERS.length} mock semesters into finance_db`);
+    }
+
     const count = await this.tuitionRepo.count();
     if (count === 0) {
       await this.tuitionRepo.save(MOCK_TUITIONS);

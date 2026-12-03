@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
 export type TuitionStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
 
@@ -7,6 +7,7 @@ export class TuitionEntity {
   @PrimaryColumn({ type: 'varchar', length: 32 })
   feeId!: string;
 
+  @Index('idx_tuitions_studentId')
   @Column({ type: 'varchar', length: 16 })
   studentId!: string;
 

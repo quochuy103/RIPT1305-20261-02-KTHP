@@ -13,7 +13,7 @@ export class PortalService {
     process.env.ACADEMIC_API_URL || 'http://localhost:3001/api';
   private readonly financeBaseUrl =
     process.env.FINANCE_API_URL || 'http://localhost:3002/api';
-  private readonly timeoutMs = 2500;
+  private readonly timeoutMs = 5000;
 
   validateStudentId(rawId: string): string {
     const normalized = rawId.trim().toUpperCase();

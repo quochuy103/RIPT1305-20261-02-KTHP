@@ -1,4 +1,4 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 export type CourseStatus = 'PASSED' | 'IN_PROGRESS' | 'FAILED';
 
@@ -7,6 +7,7 @@ export class LearningRecordEntity {
   @PrimaryGeneratedColumn()
   id!: number;
 
+  @Index('idx_learning_studentId')
   @Column({ type: 'varchar', length: 16 })
   studentId!: string;
 

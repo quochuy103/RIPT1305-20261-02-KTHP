@@ -13,7 +13,8 @@ import { CreateSemesterDto } from './dto/create-semester.dto';
 import { CreateTuitionDto } from './dto/create-tuition.dto';
 import { InitPaymentDto } from './dto/init-payment.dto';
 import { PayTuitionDto } from './dto/pay-tuition.dto';
-import { TuitionsService, type WebhookPayload } from './tuitions.service';
+import { WebhookPayloadDto } from './dto/webhook-payload.dto';
+import { TuitionsService } from './tuitions.service';
 
 @Controller()
 export class TuitionsController {
@@ -69,7 +70,7 @@ export class TuitionsController {
   @HttpCode(HttpStatus.OK)
   handleWebhook(
     @Headers('x-webhook-signature') signature: string | undefined,
-    @Body() payload: WebhookPayload,
+    @Body() payload: WebhookPayloadDto,
   ) {
     return this.tuitionsService.handleWebhook(signature, payload);
   }

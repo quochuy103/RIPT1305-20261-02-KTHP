@@ -23,11 +23,21 @@ const formatVnd = (value: number) =>
     value,
   );
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const escapeHtml = (value: string | number | null | undefined): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 @Injectable()
 export class InvoiceMailerService {
   async sendInvoiceEmail(payload: InvoiceMailPayload) {
     const recipient = payload.recipientEmail.trim();
-    if (!recipient || !recipient.includes('@')) {
+    if (!recipient || !EMAIL_REGEX.test(recipient)) {
       throw new BadRequestException('Email người nhận hóa đơn không hợp lệ.');
     }
 
@@ -50,16 +60,16 @@ export class InvoiceMailerService {
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e4e4e7; border-radius: 12px; padding: 24px; color: #18181b;">
         <h2 style="margin: 0 0 8px;">HÓA ĐƠN ĐIỆN TỬ THANH TOÁN HỌC PHÍ</h2>
-        <p style="margin: 0 0 16px; color: #52525b; font-size: 13px;">Mã hóa đơn: <strong>${payload.invoiceNumber}</strong></p>
+        <p style="margin: 0 0 16px; color: #52525b; font-size: 13px;">Mã hóa đơn: <strong>${escapeHtml(payload.invoiceNumber)}</strong></p>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #71717a;">Sinh viên</td><td style="padding: 6px 0; text-align: right;"><strong>${payload.studentName} (${payload.studentId})</strong></td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Khoản thu</td><td style="padding: 6px 0; text-align: right;">${payload.feeTitle} (${payload.feeId})</td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Học kỳ</td><td style="padding: 6px 0; text-align: right;">${payload.semester}</td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Phương thức</td><td style="padding: 6px 0; text-align: right;">${payload.method}</td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Mã giao dịch</td><td style="padding: 6px 0; text-align: right;">${payload.transactionId}</td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Mã tham chiếu</td><td style="padding: 6px 0; text-align: right;">${payload.gatewayRef || 'N/A'}</td></tr>
-          <tr><td style="padding: 6px 0; color: #71717a;">Thời gian</td><td style="padding: 6px 0; text-align: right;">${paidTime}</td></tr>
-          <tr style="border-top: 1px solid #e4e4e7;"><td style="padding: 12px 0 0; font-weight: bold;">Tổng thanh toán</td><td style="padding: 12px 0 0; text-align: right; font-size: 16px; font-weight: bold; color: #059669;">${formatVnd(payload.amount)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Sinh viên</td><td style="padding: 6px 0; text-align: right;"><strong>${escapeHtml(payload.studentName)} (${escapeHtml(payload.studentId)})</strong></td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Khoản thu</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(payload.feeTitle)} (${escapeHtml(payload.feeId)})</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Học kỳ</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(payload.semester)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Phương thức</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(payload.method)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Mã giao dịch</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(payload.transactionId)}</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Mã tham chiếu</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(payload.gatewayRef || 'N/A')}</td></tr>
+          <tr><td style="padding: 6px 0; color: #71717a;">Thời gian</td><td style="padding: 6px 0; text-align: right;">${escapeHtml(paidTime)}</td></tr>
+          <tr style="border-top: 1px solid #e4e4e7;"><td style="padding: 12px 0 0; font-weight: bold;">Tổng thanh toán</td><td style="padding: 12px 0 0; text-align: right; font-size: 16px; font-weight: bold; color: #059669;">${escapeHtml(formatVnd(payload.amount))}</td></tr>
         </table>
       </div>
     `;

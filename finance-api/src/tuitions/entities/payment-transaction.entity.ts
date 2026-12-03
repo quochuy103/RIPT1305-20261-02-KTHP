@@ -1,6 +1,6 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
 
-export type PaymentMethod = 'VIETQR' | 'VNPAY' | 'MOMO';
+export type PaymentMethod = 'VIETQR' | 'VNPAY' | 'MOMO' | 'DIRECT';
 export type PaymentTxStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'EXPIRED';
 
 @Entity('payment_transactions')
@@ -8,6 +8,7 @@ export class PaymentTransactionEntity {
   @PrimaryColumn({ type: 'varchar', length: 64 })
   transactionId!: string;
 
+  @Index('idx_payments_studentId')
   @Column({ type: 'varchar', length: 16 })
   studentId!: string;
 

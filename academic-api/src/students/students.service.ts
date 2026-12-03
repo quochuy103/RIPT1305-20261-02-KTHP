@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { CreateLearningRecordDto } from './dto/create-learning-record.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateLearningRecordDto } from './dto/update-learning-record.dto';
@@ -22,6 +22,7 @@ export class StudentsService {
     private readonly studentRepo: Repository<StudentEntity>,
     @InjectRepository(LearningRecordEntity)
     private readonly learningRepo: Repository<LearningRecordEntity>,
+    private readonly dataSource: DataSource,
   ) {}
 
   async findAll(major?: string): Promise<StudentEntity[]> {
@@ -140,8 +141,18 @@ export class StudentsService {
     };
   }
 
-  private async recalculateGpa(student: StudentEntity): Promise<void> {
-    const courses = await this.learningRepo.find({
+  private async recalculateGpa(
+    student: StudentEntity,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const learningRepo = manager
+      ? manager.getRepository(LearningRecordEntity)
+      : this.learningRepo;
+    const studentRepo = manager
+      ? manager.getRepository(StudentEntity)
+      : this.studentRepo;
+
+    const courses = await learningRepo.find({
       where: { studentId: student.studentId },
     });
     const graded = courses.filter(
@@ -150,17 +161,25 @@ export class StudentsService {
         c.score !== null &&
         c.score !== undefined,
     );
-    if (graded.length === 0) return;
+    if (graded.length === 0) {
+      student.gpa = 0;
+      await studentRepo.save(student);
+      return;
+    }
 
     const totalCredits = graded.reduce((sum, c) => sum + c.credits, 0);
-    if (totalCredits <= 0) return;
+    if (totalCredits <= 0) {
+      student.gpa = 0;
+      await studentRepo.save(student);
+      return;
+    }
 
     const weightedSum = graded.reduce(
       (sum, c) => sum + ((c.score ?? 0) / 10) * 4 * c.credits,
       0,
     );
     student.gpa = Number((weightedSum / totalCredits).toFixed(2));
-    await this.studentRepo.save(student);
+    await studentRepo.save(student);
   }
 
   async addLearningRecord(
@@ -169,43 +188,46 @@ export class StudentsService {
   ): Promise<LearningRecordEntity> {
     const student = await this.findOne(rawId);
 
-    const existing = await this.learningRepo.findOne({
-      where: {
+    return this.dataSource.transaction(async (manager) => {
+      const learningRepo = manager.getRepository(LearningRecordEntity);
+      const existing = await learningRepo.findOne({
+        where: {
+          studentId: student.studentId,
+          courseCode: dto.courseCode,
+          semester: dto.semester,
+        },
+      });
+      if (existing) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: `Học phần ${dto.courseCode} trong học kỳ ${dto.semester} đã tồn tại.`,
+        });
+      }
+
+      const hasScore = dto.score !== null && dto.score !== undefined;
+      const status =
+        dto.status ??
+        (hasScore
+          ? (dto.score ?? 0) >= 4
+            ? 'PASSED'
+            : 'FAILED'
+          : 'IN_PROGRESS');
+
+      const record = learningRepo.create({
         studentId: student.studentId,
         courseCode: dto.courseCode,
+        courseName: dto.courseName,
+        credits: dto.credits,
         semester: dto.semester,
-      },
-    });
-    if (existing) {
-      throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        message: `Học phần ${dto.courseCode} trong học kỳ ${dto.semester} đã tồn tại.`,
+        score: status === 'IN_PROGRESS' ? null : hasScore ? dto.score! : null,
+        status,
       });
-    }
 
-    const hasScore = dto.score !== null && dto.score !== undefined;
-    const status =
-      dto.status ??
-      (hasScore
-        ? (dto.score ?? 0) >= 4
-          ? 'PASSED'
-          : 'FAILED'
-        : 'IN_PROGRESS');
-
-    const record = this.learningRepo.create({
-      studentId: student.studentId,
-      courseCode: dto.courseCode,
-      courseName: dto.courseName,
-      credits: dto.credits,
-      semester: dto.semester,
-      score: hasScore ? dto.score! : null,
-      status,
+      const saved = await learningRepo.save(record);
+      await this.recalculateGpa(student, manager);
+      return saved;
     });
-
-    const saved = await this.learningRepo.save(record);
-    await this.recalculateGpa(student);
-    return saved;
   }
 
   async updateLearningRecord(
@@ -214,36 +236,59 @@ export class StudentsService {
     dto: UpdateLearningRecordDto,
   ): Promise<LearningRecordEntity> {
     const student = await this.findOne(rawId);
-    const record = await this.learningRepo.findOne({
-      where: { id: recordId, studentId: student.studentId },
-    });
-    if (!record) {
-      throw new NotFoundException({
-        statusCode: 404,
-        error: 'Not Found',
-        message: `Không tìm thấy học phần #${recordId} của sinh viên ${student.studentId}.`,
+
+    return this.dataSource.transaction(async (manager) => {
+      const learningRepo = manager.getRepository(LearningRecordEntity);
+      const record = await learningRepo.findOne({
+        where: { id: recordId, studentId: student.studentId },
       });
-    }
+      if (!record) {
+        throw new NotFoundException({
+          statusCode: 404,
+          error: 'Not Found',
+          message: `Không tìm thấy học phần #${recordId} của sinh viên ${student.studentId}.`,
+        });
+      }
 
-    if (dto.courseName !== undefined) record.courseName = dto.courseName;
-    if (dto.credits !== undefined) record.credits = dto.credits;
-    if (dto.semester !== undefined) record.semester = dto.semester;
-    if (dto.score !== undefined) {
-      record.score = dto.score;
-      record.status =
-        dto.status ??
-        (dto.score !== null
-          ? dto.score >= 4
-            ? 'PASSED'
-            : 'FAILED'
-          : 'IN_PROGRESS');
-    } else if (dto.status !== undefined) {
-      record.status = dto.status;
-    }
+      if (dto.courseName !== undefined) record.courseName = dto.courseName;
+      if (dto.credits !== undefined) record.credits = dto.credits;
+      if (dto.semester !== undefined && dto.semester !== record.semester) {
+        const duplicate = await learningRepo.findOne({
+          where: {
+            studentId: student.studentId,
+            courseCode: record.courseCode,
+            semester: dto.semester,
+          },
+        });
+        if (duplicate && duplicate.id !== record.id) {
+          throw new ConflictException({
+            statusCode: 409,
+            error: 'Conflict',
+            message: `Học phần ${record.courseCode} trong học kỳ ${dto.semester} đã tồn tại.`,
+          });
+        }
+        record.semester = dto.semester;
+      }
+      if (dto.score !== undefined) {
+        record.score = dto.score;
+        record.status =
+          dto.status ??
+          (dto.score !== null
+            ? dto.score >= 4
+              ? 'PASSED'
+              : 'FAILED'
+            : 'IN_PROGRESS');
+      } else if (dto.status !== undefined) {
+        record.status = dto.status;
+        if (dto.status === 'IN_PROGRESS') {
+          record.score = null;
+        }
+      }
 
-    const saved = await this.learningRepo.save(record);
-    await this.recalculateGpa(student);
-    return saved;
+      const saved = await learningRepo.save(record);
+      await this.recalculateGpa(student, manager);
+      return saved;
+    });
   }
 
   async deleteLearningRecord(
@@ -251,19 +296,23 @@ export class StudentsService {
     recordId: number,
   ): Promise<{ deleted: true; id: number }> {
     const student = await this.findOne(rawId);
-    const record = await this.learningRepo.findOne({
-      where: { id: recordId, studentId: student.studentId },
-    });
-    if (!record) {
-      throw new NotFoundException({
-        statusCode: 404,
-        error: 'Not Found',
-        message: `Không tìm thấy học phần #${recordId} của sinh viên ${student.studentId}.`,
+
+    return this.dataSource.transaction(async (manager) => {
+      const learningRepo = manager.getRepository(LearningRecordEntity);
+      const record = await learningRepo.findOne({
+        where: { id: recordId, studentId: student.studentId },
       });
-    }
-    await this.learningRepo.remove(record);
-    await this.recalculateGpa(student);
-    return { deleted: true, id: recordId };
+      if (!record) {
+        throw new NotFoundException({
+          statusCode: 404,
+          error: 'Not Found',
+          message: `Không tìm thấy học phần #${recordId} của sinh viên ${student.studentId}.`,
+        });
+      }
+      await learningRepo.remove(record);
+      await this.recalculateGpa(student, manager);
+      return { deleted: true, id: recordId };
+    });
   }
 
   async updateAvatar(

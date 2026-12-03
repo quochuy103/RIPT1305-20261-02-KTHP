@@ -11,7 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { CreateSemesterDto } from './dto/create-semester.dto';
 import { CreateTuitionDto } from './dto/create-tuition.dto';
 import { InitPaymentDto } from './dto/init-payment.dto';
@@ -104,6 +104,7 @@ export class TuitionsService {
     @InjectRepository(SemesterEntity)
     private readonly semesterRepo: Repository<SemesterEntity>,
     private readonly paymentsGateway: PaymentsGateway,
+    private readonly dataSource: DataSource,
   ) {}
 
   private validateStudentId(rawId: string): string {
@@ -249,41 +250,69 @@ export class TuitionsService {
 
   async pay(rawId: string, dto: PayTuitionDto): Promise<TuitionResponse> {
     const studentId = this.validateStudentId(rawId);
-    const item = await this.tuitionRepo.findOne({
-      where: { studentId, feeId: dto.feeId },
+
+    await this.dataSource.transaction(async (manager) => {
+      const item = await manager
+        .getRepository(TuitionEntity)
+        .createQueryBuilder('t')
+        .setLock('pessimistic_write')
+        .where('t.studentId = :studentId AND t.feeId = :feeId', {
+          studentId,
+          feeId: dto.feeId,
+        })
+        .getOne();
+
+      if (!item) {
+        throw new NotFoundException({
+          statusCode: 404,
+          error: 'Not Found',
+          message: `Không tìm thấy khoản học phí ${dto.feeId} của sinh viên ${studentId}.`,
+        });
+      }
+
+      const remaining = item.amount - item.paidAmount;
+      if (remaining <= 0) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: `Khoản học phí ${dto.feeId} đã được thanh toán đầy đủ.`,
+        });
+      }
+
+      if (dto.amount > remaining) {
+        throw new BadRequestException({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: `Số tiền thanh toán (${dto.amount}) vượt quá công nợ còn lại (${remaining}).`,
+        });
+      }
+
+      item.paidAmount += dto.amount;
+      const newStatus: TuitionStatus =
+        item.paidAmount >= item.amount ? 'PAID' : 'PARTIAL';
+      item.status = newStatus;
+
+      await manager.getRepository(TuitionEntity).save(item);
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const transactionId = await this.generateTransactionId(now);
+      const tx = manager.getRepository(PaymentTransactionEntity).create({
+        transactionId,
+        studentId,
+        feeId: item.feeId,
+        amount: dto.amount,
+        method: 'DIRECT',
+        transferContent: `${transactionId} ${studentId} ${item.feeId}`,
+        status: 'SUCCESS',
+        expiresAt: nowIso,
+        gatewayRef: `DIRECT-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+        createdAt: nowIso,
+        completedAt: nowIso,
+      });
+      await manager.getRepository(PaymentTransactionEntity).save(tx);
     });
 
-    if (!item) {
-      throw new NotFoundException({
-        statusCode: 404,
-        error: 'Not Found',
-        message: `Không tìm thấy khoản học phí ${dto.feeId} của sinh viên ${studentId}.`,
-      });
-    }
-
-    const remaining = item.amount - item.paidAmount;
-    if (remaining <= 0) {
-      throw new BadRequestException({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: `Khoản học phí ${dto.feeId} đã được thanh toán đầy đủ.`,
-      });
-    }
-
-    if (dto.amount > remaining) {
-      throw new BadRequestException({
-        statusCode: 400,
-        error: 'Bad Request',
-        message: `Số tiền thanh toán (${dto.amount}) vượt quá công nợ còn lại (${remaining}).`,
-      });
-    }
-
-    item.paidAmount += dto.amount;
-    const newStatus: TuitionStatus =
-      item.paidAmount >= item.amount ? 'PAID' : 'PARTIAL';
-    item.status = newStatus;
-
-    await this.tuitionRepo.save(item);
     return this.findByStudentId(studentId);
   }
 
@@ -325,18 +354,6 @@ export class TuitionsService {
       );
     }
 
-    // Hủy các giao dịch PENDING cũ của cùng khoản thu để đảm bảo chỉ 1 One-Time QR có hiệu lực
-    await this.paymentRepo
-      .createQueryBuilder()
-      .update(PaymentTransactionEntity)
-      .set({ status: 'EXPIRED', completedAt: new Date().toISOString() })
-      .where('studentId = :studentId AND feeId = :feeId AND status = :status', {
-        studentId,
-        feeId: item.feeId,
-        status: 'PENDING',
-      })
-      .execute();
-
     const now = new Date();
     const transactionId = await this.generateTransactionId(now);
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
@@ -370,7 +387,7 @@ export class TuitionsService {
           transferContent,
           expiresAt,
         }),
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(4000),
       });
       if (!regRes.ok) {
         throw new Error(`HTTP ${regRes.status}`);
@@ -381,7 +398,25 @@ export class TuitionsService {
       );
     }
 
-    await this.paymentRepo.save(tx);
+    // Chỉ hủy các giao dịch PENDING cũ sau khi Payment Service đã tạo phiên mới thành công
+    await this.dataSource.transaction(async (manager) => {
+      await manager
+        .getRepository(PaymentTransactionEntity)
+        .createQueryBuilder()
+        .update(PaymentTransactionEntity)
+        .set({ status: 'EXPIRED', completedAt: now.toISOString() })
+        .where(
+          'studentId = :studentId AND feeId = :feeId AND status = :status',
+          {
+            studentId,
+            feeId: item.feeId,
+            status: 'PENDING',
+          },
+        )
+        .execute();
+
+      await manager.getRepository(PaymentTransactionEntity).save(tx);
+    });
 
     return {
       transactionId,
@@ -393,7 +428,7 @@ export class TuitionsService {
       transferContent,
       status: tx.status,
       expiresAt,
-      qrUrl: `${this.getPaymentPublicUrl()}/pay/${transactionId}/submit`,
+      qrUrl: `${this.getPaymentPublicUrl()}/pay/${transactionId}`,
     };
   }
 
@@ -407,87 +442,124 @@ export class TuitionsService {
       .update(JSON.stringify(payload))
       .digest('hex');
 
-    if (signature !== expected) {
+    const sigBuf = Buffer.from(signature, 'utf8');
+    const expBuf = Buffer.from(expected, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       throw new UnauthorizedException('Chữ ký Webhook không hợp lệ.');
     }
 
-    const tx = await this.paymentRepo.findOne({
-      where: { transactionId: payload.transactionId },
-    });
+    const outcome = await this.dataSource.transaction(async (manager) => {
+      const paymentRepo = manager.getRepository(PaymentTransactionEntity);
+      const tuitionRepo = manager.getRepository(TuitionEntity);
 
-    if (!tx) {
-      throw new NotFoundException(
-        `Không tìm thấy giao dịch ${payload.transactionId}.`,
-      );
-    }
+      const tx = await paymentRepo
+        .createQueryBuilder('p')
+        .setLock('pessimistic_write')
+        .where('p.transactionId = :transactionId', {
+          transactionId: payload.transactionId,
+        })
+        .getOne();
 
-    // Idempotent: One-Time QR chỉ xử lý đúng 1 lần khi đang PENDING
-    if (tx.status !== 'PENDING') {
-      return { received: true, duplicate: true, status: tx.status };
-    }
+      if (!tx) {
+        throw new NotFoundException(
+          `Không tìm thấy giao dịch ${payload.transactionId}.`,
+        );
+      }
 
-    const nowIso = payload.paidAt || new Date().toISOString();
+      // Idempotent: One-Time QR chỉ xử lý đúng 1 lần khi đang PENDING
+      if (tx.status !== 'PENDING') {
+        return {
+          response: { received: true, duplicate: true, status: tx.status },
+          eventPayload: null,
+        };
+      }
 
-    if (new Date(tx.expiresAt).getTime() <= Date.now()) {
-      tx.status = 'EXPIRED';
-      tx.completedAt = nowIso;
-      await this.paymentRepo.save(tx);
-      this.paymentsGateway.emitPaymentUpdated(tx.transactionId, {
-        transactionId: tx.transactionId,
-        studentId: tx.studentId,
-        feeId: tx.feeId,
-        status: tx.status,
-        amount: tx.amount,
-        gatewayRef: null,
-        completedAt: tx.completedAt,
-      });
-      return { received: true, status: 'EXPIRED' };
-    }
+      const nowIso = payload.paidAt || new Date().toISOString();
 
-    if (payload.event === 'payment.succeeded') {
-      const tuition = await this.tuitionRepo.findOne({
-        where: { studentId: tx.studentId, feeId: tx.feeId },
-      });
+      if (new Date(tx.expiresAt).getTime() <= Date.now()) {
+        tx.status = 'EXPIRED';
+        tx.completedAt = nowIso;
+        await paymentRepo.save(tx);
+        return {
+          response: { received: true, status: 'EXPIRED' },
+          eventPayload: {
+            transactionId: tx.transactionId,
+            studentId: tx.studentId,
+            feeId: tx.feeId,
+            status: tx.status,
+            amount: tx.amount,
+            gatewayRef: null,
+            completedAt: tx.completedAt,
+          },
+        };
+      }
 
-      if (tuition && tuition.paidAmount >= tuition.amount) {
+      if (Number(payload.amount) !== Number(tx.amount)) {
+        throw new BadRequestException(
+          `Số tiền webhook (${payload.amount}) không khớp giao dịch (${tx.amount}).`,
+        );
+      }
+
+      if (payload.event === 'payment.succeeded') {
+        const tuition = await tuitionRepo
+          .createQueryBuilder('t')
+          .setLock('pessimistic_write')
+          .where('t.studentId = :studentId AND t.feeId = :feeId', {
+            studentId: tx.studentId,
+            feeId: tx.feeId,
+          })
+          .getOne();
+
+        if (tuition && tuition.paidAmount >= tuition.amount) {
+          tx.status = 'FAILED';
+          tx.gatewayRef = payload.gatewayRef;
+          tx.completedAt = nowIso;
+          await paymentRepo.save(tx);
+        } else {
+          tx.status = 'SUCCESS';
+          tx.gatewayRef = payload.gatewayRef;
+          tx.completedAt = nowIso;
+          await paymentRepo.save(tx);
+
+          if (tuition) {
+            tuition.paidAmount = Math.min(
+              tuition.amount,
+              tuition.paidAmount + tx.amount,
+            );
+            tuition.status =
+              tuition.paidAmount >= tuition.amount ? 'PAID' : 'PARTIAL';
+            await tuitionRepo.save(tuition);
+          }
+        }
+      } else {
         tx.status = 'FAILED';
         tx.gatewayRef = payload.gatewayRef;
         tx.completedAt = nowIso;
-        await this.paymentRepo.save(tx);
-      } else {
-        tx.status = 'SUCCESS';
-        tx.gatewayRef = payload.gatewayRef;
-        tx.completedAt = nowIso;
-        await this.paymentRepo.save(tx);
-
-        if (tuition) {
-          tuition.paidAmount = Math.min(
-            tuition.amount,
-            tuition.paidAmount + tx.amount,
-          );
-          tuition.status =
-            tuition.paidAmount >= tuition.amount ? 'PAID' : 'PARTIAL';
-          await this.tuitionRepo.save(tuition);
-        }
+        await paymentRepo.save(tx);
       }
-    } else {
-      tx.status = 'FAILED';
-      tx.gatewayRef = payload.gatewayRef;
-      tx.completedAt = nowIso;
-      await this.paymentRepo.save(tx);
-    }
 
-    this.paymentsGateway.emitPaymentUpdated(tx.transactionId, {
-      transactionId: tx.transactionId,
-      studentId: tx.studentId,
-      feeId: tx.feeId,
-      status: tx.status,
-      amount: tx.amount,
-      gatewayRef: tx.gatewayRef,
-      completedAt: tx.completedAt,
+      return {
+        response: { received: true, status: tx.status },
+        eventPayload: {
+          transactionId: tx.transactionId,
+          studentId: tx.studentId,
+          feeId: tx.feeId,
+          status: tx.status,
+          amount: tx.amount,
+          gatewayRef: tx.gatewayRef,
+          completedAt: tx.completedAt,
+        },
+      };
     });
 
-    return { received: true, status: tx.status };
+    if (outcome.eventPayload) {
+      this.paymentsGateway.emitPaymentUpdated(
+        outcome.eventPayload.transactionId,
+        outcome.eventPayload,
+      );
+    }
+
+    return outcome.response;
   }
 
   async findPayments(filters?: { studentId?: string; status?: string }) {

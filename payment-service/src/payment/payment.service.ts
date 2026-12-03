@@ -89,7 +89,20 @@ export class PaymentService {
       );
     }
 
-    session.status = outcome;
-    return { ok: true, status: outcome, gatewayRef };
+    const resData = (await response.json().catch(() => null)) as {
+      duplicate?: boolean;
+      status?: PaymentSession['status'];
+    } | null;
+
+    if (resData?.duplicate && resData.status && resData.status !== outcome) {
+      session.status = resData.status;
+      throw new BadRequestException(
+        `Giao dịch này đã ở trạng thái ${resData.status} (One-Time QR không còn hiệu lực).`,
+      );
+    }
+
+    const finalStatus = resData?.status ?? outcome;
+    session.status = finalStatus;
+    return { ok: finalStatus === 'SUCCESS', status: finalStatus, gatewayRef };
   }
 }

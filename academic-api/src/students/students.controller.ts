@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { CreateLearningRecordDto } from './dto/create-learning-record.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
+import { UpdateAvatarDto } from './dto/update-avatar.dto';
 import { UpdateLearningRecordDto } from './dto/update-learning-record.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { StudentsService } from './students.service';
@@ -62,11 +63,11 @@ export class StudentsController {
   @Patch('students/:studentId/avatar')
   updateAvatar(
     @Param('studentId') studentId: string,
-    @Body() body: { avatarUrl?: string | null },
+    @Body() dto: UpdateAvatarDto,
   ) {
     return this.studentsService.updateAvatar(
       studentId,
-      body?.avatarUrl ?? null,
+      dto?.avatarUrl ?? null,
     );
   }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
+import { useAuthStore } from '@/stores/useAuthStore';
 import type { PaymentUpdatedEvent } from '@/types/portal';
 
 const FINANCE_WS_URL =
@@ -9,18 +10,32 @@ export function usePaymentSocket(
   transactionId: string | null,
   onPaymentUpdated: (event: PaymentUpdatedEvent) => void,
 ) {
+  const token = useAuthStore((s) => s.accessToken);
   const callbackRef = useRef(onPaymentUpdated);
   callbackRef.current = onPaymentUpdated;
 
   useEffect(() => {
-    if (!transactionId) return;
+    if (!transactionId || !token) return;
 
     const socket = io(FINANCE_WS_URL, {
       transports: ['websocket', 'polling'],
+      auth: { token },
+    });
+
+    const joinRoom = () => {
+      socket.emit('payment:join', { transactionId });
+    };
+
+    socket.on('auth:who-are-you', () => {
+      socket.emit('auth:identify', { token });
+    });
+
+    socket.on('auth:verified', () => {
+      joinRoom();
     });
 
     socket.on('connect', () => {
-      socket.emit('payment:join', { transactionId });
+      joinRoom();
     });
 
     socket.on('payment:updated', (payload: PaymentUpdatedEvent) => {
@@ -32,5 +47,5 @@ export function usePaymentSocket(
     return () => {
       socket.disconnect();
     };
-  }, [transactionId]);
+  }, [transactionId, token]);
 }

@@ -69,6 +69,9 @@ export function StudentsManagePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, 200);
   const [statusFilter, setStatusFilter] = useState<'ALL' | AcademicStatus>('ALL');
+  const [majorFilter, setMajorFilter] = useState('ALL');
+  const [classFilter, setClassFilter] = useState('ALL');
+  const [cohortFilter, setCohortFilter] = useState('ALL');
   const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -108,10 +111,56 @@ export function StudentsManagePage() {
     };
   }, [students]);
 
+  const majorOptions = useMemo(
+    () => Array.from(new Set(students.map((s) => s.major).filter(Boolean))).sort(),
+    [students],
+  );
+  const classOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          students
+            .filter((s) => majorFilter === 'ALL' || s.major === majorFilter)
+            .map((s) => s.className || '')
+            .filter(Boolean),
+        ),
+      ).sort(),
+    [students, majorFilter],
+  );
+  const cohortOptions = useMemo(
+    () => Array.from(new Set(students.map((s) => s.cohort).filter(Boolean))).sort(),
+    [students],
+  );
+
+  const hasActiveFilters =
+    statusFilter !== 'ALL' ||
+    majorFilter !== 'ALL' ||
+    classFilter !== 'ALL' ||
+    cohortFilter !== 'ALL' ||
+    searchQuery.trim() !== '';
+
+  const clearAllFilters = () => {
+    setStatusFilter('ALL');
+    setMajorFilter('ALL');
+    setClassFilter('ALL');
+    setCohortFilter('ALL');
+    setSearchQuery('');
+    setPage(1);
+  };
+
   const filteredStudents = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase();
     return students.filter((sv) => {
       if (statusFilter !== 'ALL' && sv.academicStatus !== statusFilter) {
+        return false;
+      }
+      if (majorFilter !== 'ALL' && sv.major !== majorFilter) {
+        return false;
+      }
+      if (classFilter !== 'ALL' && (sv.className || '') !== classFilter) {
+        return false;
+      }
+      if (cohortFilter !== 'ALL' && sv.cohort !== cohortFilter) {
         return false;
       }
       if (!q) return true;
@@ -124,7 +173,14 @@ export function StudentsManagePage() {
         sv.cohort.toLowerCase().includes(q)
       );
     });
-  }, [students, debouncedQuery, statusFilter]);
+  }, [
+    students,
+    debouncedQuery,
+    statusFilter,
+    majorFilter,
+    classFilter,
+    cohortFilter,
+  ]);
 
   const totalPages = Math.max(
     1,
@@ -274,27 +330,94 @@ export function StudentsManagePage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {statusTabs.map((tab) => {
-              const active = statusFilter === tab.id;
-              return (
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap gap-1.5">
+              {statusTabs.map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-zinc-900 text-white'
+                        : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label={t('fields.major')}
+                value={majorFilter}
+                onChange={(e) => {
+                  setMajorFilter(e.target.value);
+                  setClassFilter('ALL');
+                  setPage(1);
+                }}
+                className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+              >
+                <option value="ALL">{t('common.allMajors')}</option>
+                {majorOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={t('fields.className')}
+                value={classFilter}
+                onChange={(e) => {
+                  setClassFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+              >
+                <option value="ALL">{t('common.allClasses')}</option>
+                {classOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={t('fields.cohort')}
+                value={cohortFilter}
+                onChange={(e) => {
+                  setCohortFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="h-8 rounded-full border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 outline-none focus:border-indigo-500"
+              >
+                <option value="ALL">{t('common.allCohorts')}</option>
+                {cohortOptions.map((ch) => (
+                  <option key={ch} value={ch}>
+                    {ch}
+                  </option>
+                ))}
+              </select>
+
+              {hasActiveFilters && (
                 <button
-                  key={tab.id}
                   type="button"
-                  onClick={() => {
-                    setStatusFilter(tab.id);
-                    setPage(1);
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-zinc-900 text-white'
-                      : 'border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50'
-                  }`}
+                  onClick={clearAllFilters}
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-3 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
                 >
-                  {tab.label}
+                  <X className="h-3 w-3" />
+                  {t('common.clearFilters')}
                 </button>
-              );
-            })}
+              )}
+            </div>
           </div>
         </CardHeader>
 

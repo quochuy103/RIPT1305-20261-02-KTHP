@@ -356,13 +356,13 @@ export function PaymentHistoryPage() {
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
                   <p className="text-[11px] text-zinc-500">{t('status.SUCCESS')}</p>
                   <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-900">
-                    {activeGroup.successCount} TX
+                    {t('history.txCount', { count: activeGroup.successCount })}
                   </p>
                 </div>
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
                   <p className="text-[11px] text-zinc-500">{t('status.EXPIRED')} / {t('status.FAILED')}</p>
                   <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-600">
-                    {activeGroup.expiredOrFailedCount} TX
+                    {t('history.txCount', { count: activeGroup.expiredOrFailedCount })}
                   </p>
                 </div>
               </div>

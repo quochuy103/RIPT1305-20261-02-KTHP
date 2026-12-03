@@ -11,6 +11,10 @@
     "search": "Search",
     "all": "All",
     "allSemesters": "All semesters",
+    "allMajors": "All majors",
+    "allClasses": "All classes",
+    "allCohorts": "All cohorts",
+    "clearFilters": "Clear filters",
     "allStatuses": "All statuses",
     "prev": "Prev",
     "next": "Next",
@@ -108,7 +112,7 @@
     "completedCredits": "Completed credits",
     "inProgressCredits": "In progress",
     "coursesCount": "{{count}} courses",
-    "creditsUnit": "cr",
+    "creditsUnit": "credits",
     "courseCode": "Code",
     "courseName": "Course name",
     "credits": "Credits",
@@ -165,6 +169,7 @@
     "time": "Time",
     "invoice": "Invoice",
     "viewInvoice": "View invoice",
+    "txCount": "{{count}} transactions",
     "empty": "No matching transactions found."
   },
   "invoice": {

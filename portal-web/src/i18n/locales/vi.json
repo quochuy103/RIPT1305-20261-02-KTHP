@@ -11,6 +11,10 @@
     "search": "Tìm kiếm",
     "all": "Tất cả",
     "allSemesters": "Tất cả học kỳ",
+    "allMajors": "Tất cả chuyên ngành",
+    "allClasses": "Tất cả lớp",
+    "allCohorts": "Tất cả khóa",
+    "clearFilters": "Xóa bộ lọc",
     "allStatuses": "Tất cả trạng thái",
     "prev": "Trước",
     "next": "Sau",
@@ -108,7 +112,7 @@
     "completedCredits": "Tín chỉ tích lũy",
     "inProgressCredits": "Đang học",
     "coursesCount": "{{count}} môn học",
-    "creditsUnit": "TC",
+    "creditsUnit": "tín chỉ",
     "courseCode": "Mã HP",
     "courseName": "Tên học phần",
     "credits": "Tín chỉ",
@@ -165,6 +169,7 @@
     "time": "Thời gian",
     "invoice": "Hóa đơn",
     "viewInvoice": "Xem hóa đơn",
+    "txCount": "{{count}} giao dịch",
     "empty": "Chưa có giao dịch phù hợp bộ lọc."
   },
   "invoice": {

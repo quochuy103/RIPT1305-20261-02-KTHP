@@ -22,7 +22,8 @@
     "loading": "Loading...",
     "actions": "Actions",
     "viewDetails": "View details",
-    "unassigned": "Unassigned"
+    "unassigned": "Unassigned",
+    "notFound": "Student not found."
   },
   "lookup": {
     "label": "Student ID (e.g. SV001)",
@@ -43,11 +44,15 @@
   "auth": {
     "loginTitle": "UniPortal",
     "loginSubtitle": "Sign in to Student & Academic Office Portal",
-    "emailLabel": "Login Email (@ptit.stu.edu.vn)",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "name@ptit.stu.edu.vn",
     "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter your password...",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "loginBtn": "Sign in",
     "loggingIn": "Signing in...",
-    "quickLoginTitle": "Quick demo sign-in (password: 123456)",
+    "supportNote": "Having trouble signing in? Contact the Academic Office for assistance.",
     "changePassword": "Change password",
     "changePasswordDesc": "Enter your current and new password",
     "oldPassword": "Current password",

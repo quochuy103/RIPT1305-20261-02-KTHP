@@ -22,7 +22,8 @@
     "loading": "Đang tải...",
     "actions": "Thao tác",
     "viewDetails": "Xem chi tiết",
-    "unassigned": "Chưa phân lớp"
+    "unassigned": "Chưa phân lớp",
+    "notFound": "Không tìm thấy sinh viên."
   },
   "lookup": {
     "label": "Mã sinh viên (VD: SV001)",
@@ -43,11 +44,15 @@
   "auth": {
     "loginTitle": "UniPortal",
     "loginSubtitle": "Đăng nhập cổng thông tin Sinh viên & Phòng Đào tạo",
-    "emailLabel": "Email đăng nhập (@ptit.stu.edu.vn)",
+    "emailLabel": "Email đăng nhập",
+    "emailPlaceholder": "ten.sv@ptit.stu.edu.vn",
     "passwordLabel": "Mật khẩu",
+    "passwordPlaceholder": "Nhập mật khẩu...",
+    "showPassword": "Hiện mật khẩu",
+    "hidePassword": "Ẩn mật khẩu",
     "loginBtn": "Đăng nhập",
     "loggingIn": "Đang đăng nhập...",
-    "quickLoginTitle": "Đăng nhập nhanh tài khoản mẫu (mật khẩu: 123456)",
+    "supportNote": "Gặp sự cố đăng nhập? Vui lòng liên hệ Phòng Đào tạo để được hỗ trợ.",
     "changePassword": "Đổi mật khẩu",
     "changePasswordDesc": "Nhập mật khẩu hiện tại và mật khẩu mới",
     "oldPassword": "Mật khẩu hiện tại",

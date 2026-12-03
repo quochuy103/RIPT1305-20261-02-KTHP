@@ -87,6 +87,7 @@ export function StudentsManagePage() {
     handleSubmit,
     reset,
     setValue,
+    getValues,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<CreateStudentFormValues>({
     resolver: zodResolver(createStudentSchema),
@@ -235,6 +236,7 @@ export function StudentsManagePage() {
             size="sm"
             className="gap-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
             onClick={() => {
+              reset();
               setSubmitError(null);
               setCreateOpen(true);
             }}
@@ -672,7 +674,20 @@ export function StudentsManagePage() {
                     id="create-studentId"
                     className="rounded-xl"
                     placeholder="SV006"
-                    {...register('studentId')}
+                    {...register('studentId', {
+                      onChange: (e) => {
+                        if (!dirtyFields.email) {
+                          setValue(
+                            'email',
+                            formatStudentPtitEmail(
+                              getValues('fullName'),
+                              e.target.value,
+                            ),
+                            { shouldValidate: false },
+                          );
+                        }
+                      },
+                    })}
                   />
                   {errors.studentId && (
                     <p className="text-xs text-red-600">
@@ -716,7 +731,10 @@ export function StudentsManagePage() {
                       if (!dirtyFields.email) {
                         setValue(
                           'email',
-                          formatStudentPtitEmail(e.target.value),
+                          formatStudentPtitEmail(
+                            e.target.value,
+                            getValues('studentId'),
+                          ),
                           { shouldValidate: false },
                         );
                       }
@@ -740,7 +758,7 @@ export function StudentsManagePage() {
                 <Input
                   id="create-email"
                   className="rounded-xl"
-                  placeholder="b.n.v@ptit.stu.edu.vn"
+                  placeholder="b.n.v.sv006@ptit.stu.edu.vn"
                   {...register('email')}
                 />
                 {errors.email && (

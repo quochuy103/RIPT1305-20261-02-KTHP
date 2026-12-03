@@ -81,6 +81,12 @@ export function HomePage() {
   const invalidateStudentsList = usePortalStore(
     (s) => s.invalidateStudentsList,
   );
+  const invalidateFinanceList = usePortalStore(
+    (s) => s.invalidateFinanceList,
+  );
+  const invalidateAllPayments = usePortalStore(
+    (s) => s.invalidateAllPayments,
+  );
   const [activeId, setActiveId] = useState(storedId || 'SV001');
 
   const { academic, learning, isRefreshing, refresh } =
@@ -255,15 +261,9 @@ export function HomePage() {
     }
     setSavingCourse(true);
     try {
-      const nextStatus =
-        parsedScore !== null
-          ? parsedScore >= 4
-            ? 'PASSED'
-            : 'FAILED'
-          : editStatus;
       await portalApi.updateLearningRecord(student.studentId, course.id, {
         score: parsedScore,
-        status: nextStatus,
+        status: editStatus,
       });
       setEditingCourseId(null);
       invalidateStudentsList();
@@ -361,6 +361,8 @@ export function HomePage() {
     try {
       await portalApi.updateStudent(activeId, values);
       invalidateStudentsList();
+      invalidateFinanceList();
+      invalidateAllPayments();
       setUpdateMsg(`Đã cập nhật thông tin đào tạo cho ${activeId}.`);
       setEditing(false);
       await refresh();
@@ -515,7 +517,10 @@ export function HomePage() {
                     </span>
                     <span className="truncate font-mono text-[11px] text-zinc-700">
                       {student.portalAccount ||
-                        formatStudentPtitEmail(student.fullName)}
+                        formatStudentPtitEmail(
+                          student.fullName,
+                          student.studentId,
+                        )}
                     </span>
                   </div>
                 </div>
@@ -538,6 +543,17 @@ export function HomePage() {
                     size="sm"
                     className="w-full gap-1.5 rounded-xl bg-white"
                     onClick={() => {
+                      if (editing && academic.data) {
+                        reset({
+                          fullName: academic.data.fullName,
+                          email: academic.data.email,
+                          major: academic.data.major,
+                          className: academic.data.className || '',
+                          cohort: academic.data.cohort,
+                          gpa: academic.data.gpa,
+                          academicStatus: academic.data.academicStatus,
+                        });
+                      }
                       setEditing((v) => !v);
                       setUpdateMsg(null);
                       setUpdateErr(null);
@@ -673,7 +689,20 @@ export function HomePage() {
                       type="button"
                       variant="outline"
                       className="rounded-xl bg-white"
-                      onClick={() => setEditing(false)}
+                      onClick={() => {
+                        if (academic.data) {
+                          reset({
+                            fullName: academic.data.fullName,
+                            email: academic.data.email,
+                            major: academic.data.major,
+                            className: academic.data.className || '',
+                            cohort: academic.data.cohort,
+                            gpa: academic.data.gpa,
+                            academicStatus: academic.data.academicStatus,
+                          });
+                        }
+                        setEditing(false);
+                      }}
                     >
                       {t('common.cancel')}
                     </Button>
@@ -933,7 +962,18 @@ export function HomePage() {
                                   max={10}
                                   className="ml-auto h-7 w-16 rounded-lg bg-white text-right text-xs"
                                   value={editScore}
-                                  onChange={(e) => setEditScore(e.target.value)}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setEditScore(val);
+                                    if (val.trim() === '') {
+                                      setEditStatus('IN_PROGRESS');
+                                    } else {
+                                      const n = Number(val);
+                                      if (!Number.isNaN(n) && n >= 0 && n <= 10) {
+                                        setEditStatus(n >= 4 ? 'PASSED' : 'FAILED');
+                                      }
+                                    }
+                                  }}
                                 />
                               ) : course.score !== null ? (
                                 course.score.toFixed(1)

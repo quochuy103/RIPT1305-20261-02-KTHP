@@ -27,6 +27,7 @@ export function StudentLookupForm({
 }: StudentLookupFormProps) {
   const { t } = useTranslation();
   const recentSearches = usePortalStore((s) => s.recentSearches);
+  const studentsListCache = usePortalStore((s) => s.studentsListCache);
   const getValidStudentsList = usePortalStore((s) => s.getValidStudentsList);
   const setStudentsListCache = usePortalStore((s) => s.setStudentsListCache);
   const onSubmitRef = useRef(onSubmitStudentId);
@@ -58,7 +59,7 @@ export function StudentLookupForm({
     return () => {
       active = false;
     };
-  }, [getValidStudentsList, setStudentsListCache]);
+  }, [studentsListCache, getValidStudentsList, setStudentsListCache]);
 
   const {
     register,

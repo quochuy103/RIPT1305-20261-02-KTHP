@@ -38,6 +38,7 @@ export function PaymentQrModal({
   useEffect(() => {
     setTxResult(null);
     if (!session) return;
+    const { transactionId, studentId, feeId, amount, expiresAt } = session;
 
     const updateTimer = () => {
       if (isTokenExpired()) {
@@ -46,19 +47,17 @@ export function PaymentQrModal({
       }
       const diff = Math.max(
         0,
-        Math.floor(
-          (new Date(session.expiresAt).getTime() - Date.now()) / 1000,
-        ),
+        Math.floor((new Date(expiresAt).getTime() - Date.now()) / 1000),
       );
       setSecondsLeft(diff);
       if (diff === 0) {
         setTxResult((prev) =>
           prev ?? {
-            transactionId: session.transactionId,
-            studentId: session.studentId,
-            feeId: session.feeId,
+            transactionId,
+            studentId,
+            feeId,
             status: 'EXPIRED',
-            amount: session.amount,
+            amount,
             gatewayRef: null,
             completedAt: new Date().toISOString(),
           },
@@ -69,7 +68,7 @@ export function PaymentQrModal({
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [session?.transactionId, isTokenExpired]);
+  }, [session, isTokenExpired]);
 
   usePaymentSocket(session?.transactionId || null, (event) => {
     setTxResult(event);

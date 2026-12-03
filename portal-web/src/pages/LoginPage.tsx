@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, GraduationCap, LogIn, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +29,7 @@ export function LoginPage() {
   const sessionNotice = useAuthStore((s) => s.sessionNotice);
   const clearNotice = useAuthStore((s) => s.clearNotice);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const hasExpiredFlag =
     searchParams.get('reason') === 'expired' || Boolean(sessionNotice);
@@ -58,7 +59,6 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -77,12 +77,6 @@ export function LoginPage() {
         err instanceof Error ? err.message : 'Đăng nhập thất bại.',
       );
     }
-  };
-
-  const quickLogin = (email: string) => {
-    setValue('email', email, { shouldValidate: true });
-    setValue('password', '123456', { shouldValidate: true });
-    void performLogin({ email, password: '123456' });
   };
 
   return (
@@ -137,7 +131,7 @@ export function LoginPage() {
             </Alert>
           )}
 
-          <form onSubmit={handleSubmit(performLogin)} className="space-y-3.5">
+          <form onSubmit={handleSubmit(performLogin)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="login-email" className="text-xs font-medium text-zinc-700">
                 {t('auth.emailLabel')}
@@ -145,8 +139,9 @@ export function LoginPage() {
               <Input
                 id="login-email"
                 type="email"
-                className="rounded-xl"
-                placeholder="VD: an.n.v@ptit.stu.edu.vn hoặc daotao1@ptit.stu.edu.vn"
+                autoComplete="email"
+                className="h-10 rounded-xl"
+                placeholder={t('auth.emailPlaceholder')}
                 {...register('email')}
               />
               {errors.email && (
@@ -160,13 +155,30 @@ export function LoginPage() {
               <Label htmlFor="login-password" className="text-xs font-medium text-zinc-700">
                 {t('auth.passwordLabel')}
               </Label>
-              <Input
-                id="login-password"
-                type="password"
-                className="rounded-xl"
-                placeholder="Nhập mật khẩu..."
-                {...register('password')}
-              />
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  className="h-10 rounded-xl pr-10"
+                  placeholder={t('auth.passwordPlaceholder')}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-zinc-400 transition-colors hover:text-zinc-700"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
               {errors.password && (
                 <p className="text-xs text-red-600">
                   {errors.password.message}
@@ -176,7 +188,7 @@ export function LoginPage() {
 
             <Button
               type="submit"
-              className="w-full gap-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
+              className="h-10 w-full gap-2 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800"
               disabled={isSubmitting}
             >
               <LogIn className="h-4 w-4" />
@@ -184,42 +196,9 @@ export function LoginPage() {
             </Button>
           </form>
 
-          <div className="border-t border-zinc-100 pt-4">
-            <p className="mb-2.5 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
-              <GraduationCap className="h-3.5 w-3.5 text-indigo-500" />
-              {t('auth.quickLoginTitle')}
-            </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-xl"
-                onClick={() => quickLogin('an.n.v@ptit.stu.edu.vn')}
-              >
-                SV001
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="rounded-xl"
-                onClick={() => quickLogin('binh.t.t@ptit.stu.edu.vn')}
-              >
-                SV002
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="gap-1 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                onClick={() => quickLogin('daotao1@ptit.stu.edu.vn')}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Phòng đào tạo
-              </Button>
-            </div>
-          </div>
+          <p className="border-t border-zinc-100 pt-4 text-center text-xs text-zinc-500">
+            {t('auth.supportNote')}
+          </p>
         </CardContent>
       </Card>
     </div>

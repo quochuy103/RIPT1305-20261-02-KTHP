@@ -328,6 +328,7 @@ export function FinanceManagePage() {
             size="sm"
             className="gap-1.5 rounded-xl bg-white"
             onClick={() => {
+              resetSem();
               setSemesterErr(null);
               setSemesterOpen(true);
             }}

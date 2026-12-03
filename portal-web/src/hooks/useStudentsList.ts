@@ -14,6 +14,12 @@ export function useStudentsList(majorFilter?: string) {
   const invalidateStudentsList = usePortalStore(
     (s) => s.invalidateStudentsList,
   );
+  const invalidateFinanceList = usePortalStore(
+    (s) => s.invalidateFinanceList,
+  );
+  const invalidateAllPayments = usePortalStore(
+    (s) => s.invalidateAllPayments,
+  );
 
   const loadStudents = useCallback(
     async (forceRefresh = false) => {
@@ -56,10 +62,18 @@ export function useStudentsList(majorFilter?: string) {
       const created = await portalApi.createStudent(values);
       invalidateStudent(created.studentId);
       invalidateStudentsList();
+      invalidateFinanceList();
+      invalidateAllPayments();
       await loadStudents(true);
       return created;
     },
-    [invalidateStudent, invalidateStudentsList, loadStudents],
+    [
+      invalidateStudent,
+      invalidateStudentsList,
+      invalidateFinanceList,
+      invalidateAllPayments,
+      loadStudents,
+    ],
   );
 
   const refresh = useCallback(() => {

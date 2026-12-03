@@ -40,16 +40,16 @@ CREATE TABLE IF NOT EXISTS learning_records (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO students (studentId, fullName, email, major, className, cohort, gpa, academicStatus) VALUES
-  ('SV001', 'Nguyễn Văn An', 'an.n.v@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D22CQCN01-B', 'K18', 3.40, 'ACTIVE'),
-  ('SV002', 'Trần Thị Bình', 'binh.t.t@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D22CQHT01-B', 'K18', 3.55, 'ACTIVE'),
-  ('SV003', 'Lê Hoàng Cường', 'cuong.l.h@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT01-B', 'K17', 2.86, 'ACTIVE'),
-  ('SV004', 'Phạm Minh Dung', 'dung.p.m@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN02-B', 'K19', 2.75, 'RESERVED'),
-  ('SV005', 'Hoàng Gia Huy', 'huy.h.g@ptit.stu.edu.vn', 'Khoa học dữ liệu', 'D20CQKH01-B', 'K16', 3.45, 'GRADUATED'),
-  ('SV006', 'Vũ Thị Lan', 'lan.v.t@ptit.stu.edu.vn', 'Công nghệ đa phương tiện', 'D22CQPT01-B', 'K18', 3.30, 'ACTIVE'),
-  ('SV007', 'Đặng Quốc Bảo', 'bao.d.q@ptit.stu.edu.vn', 'Khoa học máy tính', 'D22CQKH02-B', 'K18', 3.10, 'ACTIVE'),
-  ('SV008', 'Bùi Ngọc Mai', 'mai.b.n@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D23CQHT02-B', 'K19', 3.60, 'ACTIVE'),
-  ('SV009', 'Ngô Đức Thịnh', 'thinh.n.d@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT02-B', 'K17', 2.65, 'ACTIVE'),
-  ('SV010', 'Đinh Thảo Vy', 'vy.d.t@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN03-B', 'K19', 3.50, 'ACTIVE');
+  ('SV001', 'Nguyễn Văn An', 'an.n.v.sv001@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D22CQCN01-B', 'K18', 3.40, 'ACTIVE'),
+  ('SV002', 'Trần Thị Bình', 'binh.t.t.sv002@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D22CQHT01-B', 'K18', 3.55, 'ACTIVE'),
+  ('SV003', 'Lê Hoàng Cường', 'cuong.l.h.sv003@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT01-B', 'K17', 2.70, 'ACTIVE'),
+  ('SV004', 'Phạm Minh Dung', 'dung.p.m.sv004@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN02-B', 'K19', 2.78, 'RESERVED'),
+  ('SV005', 'Hoàng Gia Huy', 'huy.h.g.sv005@ptit.stu.edu.vn', 'Khoa học dữ liệu', 'D20CQKH01-B', 'K16', 3.45, 'GRADUATED'),
+  ('SV006', 'Vũ Thị Lan', 'lan.v.t.sv006@ptit.stu.edu.vn', 'Công nghệ đa phương tiện', 'D22CQPT01-B', 'K18', 3.30, 'ACTIVE'),
+  ('SV007', 'Đặng Quốc Bảo', 'bao.d.q.sv007@ptit.stu.edu.vn', 'Khoa học máy tính', 'D22CQKH02-B', 'K18', 3.10, 'ACTIVE'),
+  ('SV008', 'Bùi Ngọc Mai', 'mai.b.n.sv008@ptit.stu.edu.vn', 'Hệ thống thông tin', 'D23CQHT02-B', 'K19', 3.60, 'ACTIVE'),
+  ('SV009', 'Ngô Đức Thịnh', 'thinh.n.d.sv009@ptit.stu.edu.vn', 'An toàn thông tin', 'D21CQAT02-B', 'K17', 2.65, 'ACTIVE'),
+  ('SV010', 'Đinh Thảo Vy', 'vy.d.t.sv010@ptit.stu.edu.vn', 'Kỹ thuật phần mềm', 'D23CQCN03-B', 'K19', 3.50, 'ACTIVE');
 
 INSERT IGNORE INTO learning_records (id, studentId, courseCode, courseName, credits, semester, score, status) VALUES
   (1, 'SV001', 'RIPT1305', 'Tích hợp hệ thống', 3, 'HK1 2025-2026', NULL, 'IN_PROGRESS'),
@@ -127,16 +127,16 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO users (email, passwordHash, fullName, role, studentId, isActive) VALUES
-  ('an.n.v@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Nguyễn Văn An', 'STUDENT', 'SV001', 1),
-  ('binh.t.t@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Trần Thị Bình', 'STUDENT', 'SV002', 1),
-  ('cuong.l.h@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Lê Hoàng Cường', 'STUDENT', 'SV003', 1),
-  ('dung.p.m@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Phạm Minh Dung', 'STUDENT', 'SV004', 1),
-  ('huy.h.g@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Hoàng Gia Huy', 'STUDENT', 'SV005', 1),
-  ('lan.v.t@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Vũ Thị Lan', 'STUDENT', 'SV006', 1),
-  ('bao.d.q@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đặng Quốc Bảo', 'STUDENT', 'SV007', 1),
-  ('mai.b.n@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Bùi Ngọc Mai', 'STUDENT', 'SV008', 1),
-  ('thinh.n.d@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Ngô Đức Thịnh', 'STUDENT', 'SV009', 1),
-  ('vy.d.t@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đinh Thảo Vy', 'STUDENT', 'SV010', 1),
+  ('an.n.v.sv001@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Nguyễn Văn An', 'STUDENT', 'SV001', 1),
+  ('binh.t.t.sv002@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Trần Thị Bình', 'STUDENT', 'SV002', 1),
+  ('cuong.l.h.sv003@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Lê Hoàng Cường', 'STUDENT', 'SV003', 1),
+  ('dung.p.m.sv004@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Phạm Minh Dung', 'STUDENT', 'SV004', 1),
+  ('huy.h.g.sv005@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Hoàng Gia Huy', 'STUDENT', 'SV005', 1),
+  ('lan.v.t.sv006@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Vũ Thị Lan', 'STUDENT', 'SV006', 1),
+  ('bao.d.q.sv007@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đặng Quốc Bảo', 'STUDENT', 'SV007', 1),
+  ('mai.b.n.sv008@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Bùi Ngọc Mai', 'STUDENT', 'SV008', 1),
+  ('thinh.n.d.sv009@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Ngô Đức Thịnh', 'STUDENT', 'SV009', 1),
+  ('vy.d.t.sv010@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Đinh Thảo Vy', 'STUDENT', 'SV010', 1),
   ('daotao1@ptit.stu.edu.vn', 'scrypt$ptit_btl_seed_salt_2026$e5a1f499e1604f4cd9aa73f1bbd47824952adc7451635186744110e9a8cf07f3d7eae4fb867e025e41b25b7e7e966efe101ac1ceb6448afa40a24c8df1ddb1a7', 'Cán bộ Phòng Đào tạo', 'STAFF', NULL, 1);
 
 

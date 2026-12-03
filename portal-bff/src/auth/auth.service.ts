@@ -1,7 +1,10 @@
 import {
+  BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   OnModuleDestroy,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
@@ -23,7 +26,7 @@ interface UserRow extends RowDataPacket {
 const PTIT_EMAIL_REGEX = /^[^@\s]+@ptit\.stu\.edu\.vn$/i;
 
 @Injectable()
-export class AuthService implements OnModuleDestroy {
+export class AuthService implements OnModuleInit, OnModuleDestroy {
   private readonly jwtSecret =
     process.env.JWT_SECRET || 'btl-topic04-jwt-secret';
   private readonly jwtExpiresIn = process.env.JWT_EXPIRES_IN || '30m';
@@ -37,6 +40,28 @@ export class AuthService implements OnModuleDestroy {
     waitForConnections: true,
     connectionLimit: 10,
   });
+
+  async onModuleInit() {
+    await this.ensureUsersTable();
+  }
+
+  private async ensureUsersTable() {
+    await this.pool.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INT NOT NULL AUTO_INCREMENT,
+        email VARCHAR(120) NOT NULL,
+        passwordHash VARCHAR(255) NOT NULL,
+        fullName VARCHAR(120) NOT NULL,
+        role ENUM('STUDENT', 'STAFF') NOT NULL,
+        studentId VARCHAR(16) NULL,
+        isActive TINYINT(1) NOT NULL DEFAULT 1,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        UNIQUE KEY uq_users_email (email),
+        KEY idx_users_studentId (studentId)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+  }
 
   async onModuleDestroy() {
     await this.pool.end();
@@ -161,20 +186,29 @@ export class AuthService implements OnModuleDestroy {
     studentId: string,
     fullName: string,
     emailRaw?: string,
-  ): Promise<string | null> {
+  ): Promise<string> {
     const normalizedId = studentId.trim().toUpperCase();
-    const candidateEmail =
-      emailRaw && PTIT_EMAIL_REGEX.test(emailRaw.trim())
-        ? emailRaw.trim().toLowerCase()
-        : this.formatStudentPtitEmail(fullName) ||
-          `${normalizedId.toLowerCase()}@ptit.stu.edu.vn`;
+    const candidateEmail = (emailRaw || '').trim().toLowerCase();
+    if (!candidateEmail || !PTIT_EMAIL_REGEX.test(candidateEmail)) {
+      throw new BadRequestException(
+        'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v.sv001@ptit.stu.edu.vn).',
+      );
+    }
 
     const [existing] = await this.pool.query<UserRow[]>(
-      'SELECT id FROM users WHERE LOWER(email) = ? OR studentId = ? LIMIT 1',
+      'SELECT id, email, studentId FROM users WHERE LOWER(email) = ? OR studentId = ? LIMIT 1',
       [candidateEmail, normalizedId],
     );
     if (existing.length > 0) {
-      return null;
+      const dup = existing[0];
+      if (dup.email.toLowerCase() === candidateEmail) {
+        throw new ConflictException(
+          `Email ${candidateEmail} đã tồn tại trong hệ thống tài khoản.`,
+        );
+      }
+      throw new ConflictException(
+        `Tài khoản cho sinh viên ${normalizedId} đã tồn tại.`,
+      );
     }
 
     const defaultHash = this.hashPassword('123456');
@@ -183,6 +217,51 @@ export class AuthService implements OnModuleDestroy {
       [candidateEmail, defaultHash, fullName.trim(), 'STUDENT', normalizedId],
     );
     return candidateEmail;
+  }
+
+  async updateStudentUser(
+    studentId: string,
+    updates: { email?: string; fullName?: string },
+  ): Promise<void> {
+    const normalizedId = studentId.trim().toUpperCase();
+    const nextEmail = updates.email?.trim().toLowerCase();
+    const nextFullName = updates.fullName?.trim();
+
+    if (!nextEmail && !nextFullName) return;
+
+    if (nextEmail) {
+      if (!PTIT_EMAIL_REGEX.test(nextEmail)) {
+        throw new BadRequestException(
+          'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn.',
+        );
+      }
+      const [conflicts] = await this.pool.query<UserRow[]>(
+        'SELECT id FROM users WHERE LOWER(email) = ? AND (studentId IS NULL OR studentId <> ?) LIMIT 1',
+        [nextEmail, normalizedId],
+      );
+      if (conflicts.length > 0) {
+        throw new ConflictException(
+          `Email ${nextEmail} đã được sử dụng bởi tài khoản khác.`,
+        );
+      }
+    }
+
+    const fields: string[] = [];
+    const params: unknown[] = [];
+    if (nextEmail) {
+      fields.push('email = ?');
+      params.push(nextEmail);
+    }
+    if (nextFullName) {
+      fields.push('fullName = ?');
+      params.push(nextFullName);
+    }
+    params.push(normalizedId);
+
+    await this.pool.query(
+      `UPDATE users SET ${fields.join(', ')} WHERE studentId = ? AND role = 'STUDENT'`,
+      params,
+    );
   }
 
   async findEmailByStudentId(studentId: string): Promise<string | null> {

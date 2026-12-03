@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -23,6 +24,10 @@ export class UpdateStudentDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail({}, { message: 'Email không đúng định dạng' })
+  @Matches(/^[^@\s]+@ptit\.stu\.edu\.vn$/i, {
+    message:
+      'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v.sv001@ptit.stu.edu.vn)',
+  })
   email?: string;
 
   @IsOptional()

@@ -3,7 +3,10 @@ import { z } from 'zod';
 export const STUDENT_ID_REGEX = /^SV\d{3,6}$/;
 export const PTIT_EMAIL_REGEX = /^[^@\s]+@ptit\.stu\.edu\.vn$/i;
 
-export function formatStudentPtitEmail(fullName: string): string {
+export function formatStudentPtitEmail(
+  fullName: string,
+  studentId?: string,
+): string {
   const parts = fullName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -13,11 +16,17 @@ export function formatStudentPtitEmail(fullName: string): string {
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
-  if (parts.length === 0) return '';
-  if (parts.length === 1) return `${parts[0]}@ptit.stu.edu.vn`;
+  const normalizedId = studentId?.trim().toLowerCase();
+  if (parts.length === 0) {
+    return normalizedId ? `${normalizedId}@ptit.stu.edu.vn` : '';
+  }
   const givenName = parts[parts.length - 1];
   const initials = parts.slice(0, -1).map((p) => p[0]);
-  return `${[givenName, ...initials].join('.')}@ptit.stu.edu.vn`;
+  const localParts = [givenName, ...initials];
+  if (normalizedId) {
+    localParts.push(normalizedId);
+  }
+  return `${localParts.join('.')}@ptit.stu.edu.vn`;
 }
 
 export const loginSchema = z.object({
@@ -74,7 +83,8 @@ export const createStudentSchema = z.object({
     .trim()
     .email('Email không đúng định dạng')
     .refine((val) => PTIT_EMAIL_REGEX.test(val), {
-      message: 'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v@ptit.stu.edu.vn)',
+      message:
+        'Email sinh viên phải đúng chuẩn <tên>.<họ-đệm>.<mã-sv>@ptit.stu.edu.vn (VD: an.n.v.sv001@ptit.stu.edu.vn)',
     }),
   major: z.string().trim().min(2, 'Ngành học không được để trống'),
   className: z
@@ -98,7 +108,8 @@ export const updateStudentSchema = z.object({
     .trim()
     .email('Email không đúng định dạng')
     .refine((val) => PTIT_EMAIL_REGEX.test(val), {
-      message: 'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn (VD: an.n.v@ptit.stu.edu.vn)',
+      message:
+        'Email sinh viên phải đúng chuẩn <tên>.<họ-đệm>.<mã-sv>@ptit.stu.edu.vn (VD: an.n.v.sv001@ptit.stu.edu.vn)',
     }),
   major: z.string().trim().min(2, 'Ngành học không được để trống'),
   className: z

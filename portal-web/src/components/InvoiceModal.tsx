@@ -213,7 +213,7 @@ export function InvoiceModal({ transactionId, onClose }: InvoiceModalProps) {
                     className="rounded-xl bg-white"
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="an.n.v@ptit.stu.edu.vn"
+                    placeholder="an.n.v.sv001@ptit.stu.edu.vn"
                   />
                   <Button
                     type="button"

@@ -150,6 +150,14 @@ export class PortalController {
         body: JSON.stringify(body),
       },
     );
+    const updated = result.data as {
+      email?: string;
+      fullName?: string;
+    };
+    await this.authService.updateStudentUser(validId, {
+      email: updated?.email,
+      fullName: updated?.fullName,
+    });
     return result.data;
   }
 

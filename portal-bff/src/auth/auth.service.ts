@@ -275,6 +275,29 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     return candidateEmail;
   }
 
+  async ensureStudentEmailAvailableForUpdate(
+    studentId: string,
+    emailRaw?: string,
+  ): Promise<void> {
+    const nextEmail = emailRaw?.trim().toLowerCase();
+    if (!nextEmail) return;
+    if (!PTIT_EMAIL_REGEX.test(nextEmail)) {
+      throw new BadRequestException(
+        'Email sinh viên phải đúng chuẩn ...@ptit.stu.edu.vn.',
+      );
+    }
+    const normalizedId = studentId.trim().toUpperCase();
+    const [conflicts] = await this.pool.query<UserRow[]>(
+      'SELECT id FROM users WHERE LOWER(email) = ? AND (studentId IS NULL OR studentId <> ?) LIMIT 1',
+      [nextEmail, normalizedId],
+    );
+    if (conflicts.length > 0) {
+      throw new ConflictException(
+        `Email ${nextEmail} đã được sử dụng bởi tài khoản khác.`,
+      );
+    }
+  }
+
   async updateStudentUser(
     studentId: string,
     updates: { email?: string; fullName?: string },

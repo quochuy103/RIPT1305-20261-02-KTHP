@@ -201,6 +201,15 @@ export class TuitionsService {
   }
 
   async createTuition(dto: CreateTuitionDto): Promise<TuitionEntity> {
+    const semester = await this.semesterRepo.findOne({
+      where: { name: dto.semester },
+    });
+    if (!semester) {
+      throw new BadRequestException(
+        `Học kỳ "${dto.semester}" không tồn tại trong hệ thống.`,
+      );
+    }
+
     const feeId = `FEE-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const entity = this.tuitionRepo.create({
       feeId,
@@ -233,12 +242,7 @@ export class TuitionsService {
     });
 
     if (allRows.length === 0) {
-      throw new NotFoundException({
-        statusCode: 404,
-        error: 'Not Found',
-        message: `Không tìm thấy dữ liệu học phí cho sinh viên ${studentId}.`,
-        studentId,
-      });
+      return this.formatResponse(studentId, [], []);
     }
 
     const semFilter = semester?.trim();
@@ -578,6 +582,18 @@ export class TuitionsService {
         outcome.eventPayload.transactionId,
         outcome.eventPayload,
       );
+      if (outcome.eventPayload.status === 'SUCCESS') {
+        this.paymentsGateway.emitNotification(
+          { studentId: outcome.eventPayload.studentId, toStaff: true },
+          {
+            id: `pay-${outcome.eventPayload.transactionId}`,
+            title: 'Thanh toán học phí thành công',
+            message: `${outcome.eventPayload.studentId} đã thanh toán ${new Intl.NumberFormat('vi-VN').format(outcome.eventPayload.amount)} đ (${outcome.eventPayload.feeId}).`,
+            type: 'success',
+            createdAt: new Date().toISOString(),
+          },
+        );
+      }
     }
 
     return outcome.response;

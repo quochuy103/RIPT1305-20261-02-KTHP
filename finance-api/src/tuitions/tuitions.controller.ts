@@ -8,17 +8,25 @@ import {
   Param,
   Post,
   Query,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { CreateSemesterDto } from './dto/create-semester.dto';
 import { CreateTuitionDto } from './dto/create-tuition.dto';
 import { InitPaymentDto } from './dto/init-payment.dto';
 import { PayTuitionDto } from './dto/pay-tuition.dto';
 import { WebhookPayloadDto } from './dto/webhook-payload.dto';
+import { PaymentsGateway } from './payments.gateway';
 import { TuitionsService } from './tuitions.service';
 
 @Controller()
 export class TuitionsController {
-  constructor(private readonly tuitionsService: TuitionsService) {}
+  private readonly internalSecret =
+    process.env.PAYMENT_INTERNAL_SECRET || 'btl-topic04-internal-secret';
+
+  constructor(
+    private readonly tuitionsService: TuitionsService,
+    private readonly paymentsGateway: PaymentsGateway,
+  ) {}
 
   @Get('health')
   getHealth() {
@@ -97,5 +105,34 @@ export class TuitionsController {
   @HttpCode(HttpStatus.CREATED)
   createSemester(@Body() dto: CreateSemesterDto) {
     return this.tuitionsService.createSemester(dto);
+  }
+
+  @Post('notifications/emit')
+  @HttpCode(HttpStatus.OK)
+  emitNotification(
+    @Headers('x-internal-secret') secret: string | undefined,
+    @Body()
+    body: {
+      studentId?: string;
+      toStaff?: boolean;
+      title?: string;
+      message?: string;
+      type?: 'info' | 'success' | 'warning';
+    },
+  ) {
+    if (secret !== this.internalSecret) {
+      throw new UnauthorizedException('Sai x-internal-secret.');
+    }
+    this.paymentsGateway.emitNotification(
+      { studentId: body?.studentId, toStaff: Boolean(body?.toStaff) },
+      {
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title: body?.title || 'Thông báo mới',
+        message: body?.message || '',
+        type: body?.type || 'info',
+        createdAt: new Date().toISOString(),
+      },
+    );
+    return { emitted: true };
   }
 }

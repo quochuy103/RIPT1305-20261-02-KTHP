@@ -98,12 +98,21 @@ export class PaymentsGateway
     }
   }
 
+  private joinUserRooms(client: Socket, user: WsJwtPayload) {
+    if (user.role === 'STUDENT' && user.studentId) {
+      void client.join(`user:${user.studentId}`);
+    } else if (user.role === 'STAFF') {
+      void client.join('staff:all');
+    }
+  }
+
   handleConnection(client: Socket) {
     const token = this.extractToken(client);
     if (token) {
       const user = verifyHs256Jwt(token, this.jwtSecret);
       if (user) {
         client.data.user = user;
+        this.joinUserRooms(client, user);
         client.emit('auth:verified', {
           role: user.role,
           studentId: user.studentId,
@@ -155,6 +164,7 @@ export class PaymentsGateway
 
     this.clearAuthTimer(client.id);
     client.data.user = user;
+    this.joinUserRooms(client, user);
     client.emit('auth:verified', {
       role: user.role,
       studentId: user.studentId,
@@ -235,5 +245,26 @@ export class PaymentsGateway
   ) {
     if (!this.server) return;
     this.server.to(`txn:${transactionId}`).emit('payment:updated', data);
+  }
+
+  emitNotification(
+    target: { studentId?: string; toStaff?: boolean },
+    payload: {
+      id: string;
+      title: string;
+      message: string;
+      type: 'info' | 'success' | 'warning';
+      createdAt: string;
+    },
+  ) {
+    if (!this.server) return;
+    if (target.studentId) {
+      this.server
+        .to(`user:${target.studentId.trim().toUpperCase()}`)
+        .emit('portal:notification', payload);
+    }
+    if (target.toStaff) {
+      this.server.to('staff:all').emit('portal:notification', payload);
+    }
   }
 }

@@ -129,11 +129,23 @@ export class PortalController {
       email?: string;
     };
     if (created?.studentId && created?.fullName) {
-      await this.authService.createStudentUserIfMissing(
-        created.studentId,
-        created.fullName,
-        created.email,
-      );
+      try {
+        await this.authService.createStudentUserIfMissing(
+          created.studentId,
+          created.fullName,
+          created.email,
+        );
+      } catch (err) {
+        await this.portalService
+          .forwardRequest(
+            'Academic API',
+            'academic',
+            `/students/${encodeURIComponent(created.studentId)}`,
+            { method: 'DELETE' },
+          )
+          .catch(() => undefined);
+        throw err;
+      }
     }
     return result.data;
   }
@@ -142,9 +154,13 @@ export class PortalController {
   @Roles('STAFF')
   async updateStudent(
     @Param('studentId') studentId: string,
-    @Body() body: unknown,
+    @Body() body: { email?: string },
   ) {
     const validId = this.portalService.validateStudentId(studentId);
+    await this.authService.ensureStudentEmailAvailableForUpdate(
+      validId,
+      body?.email,
+    );
     const result = await this.portalService.forwardRequest(
       'Academic API',
       'academic',
@@ -203,6 +219,13 @@ export class PortalController {
         body: JSON.stringify(body),
       },
     );
+    const saved = result.data as { courseCode?: string; courseName?: string };
+    this.portalService.emitNotification({
+      studentId: validId,
+      title: 'Cập nhật học phần mới',
+      message: `Học phần ${saved?.courseCode || ''} (${saved?.courseName || ''}) đã được thêm vào bảng điểm của bạn.`,
+      type: 'info',
+    });
     return result.data;
   }
 
@@ -223,6 +246,16 @@ export class PortalController {
         body: JSON.stringify(body),
       },
     );
+    const updated = result.data as {
+      courseCode?: string;
+      score?: number | null;
+    };
+    this.portalService.emitNotification({
+      studentId: validId,
+      title: 'Cập nhật điểm học phần',
+      message: `Môn ${updated?.courseCode || ''} đã được cập nhật${updated?.score !== null && updated?.score !== undefined ? ` (điểm: ${updated.score})` : ''}.`,
+      type: 'info',
+    });
     return result.data;
   }
 
@@ -283,6 +316,19 @@ export class PortalController {
         body: JSON.stringify(body),
       },
     );
+    const created = result.data as {
+      studentId?: string;
+      title?: string;
+      amount?: number;
+    };
+    if (created?.studentId) {
+      this.portalService.emitNotification({
+        studentId: created.studentId,
+        title: 'Khoản học phí mới',
+        message: `Bạn có khoản thu mới "${created.title || ''}" (${new Intl.NumberFormat('vi-VN').format(created.amount || 0)} đ).`,
+        type: 'warning',
+      });
+    }
     return result.data;
   }
 

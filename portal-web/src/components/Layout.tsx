@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   BookMarked,
   CreditCard,
   KeyRound,
@@ -15,6 +16,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ChangePasswordModal } from '@/components/ChangePasswordModal';
+import {
+  NotificationBell,
+  useNotificationSocket,
+} from '@/components/NotificationBell';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { usePortalStore } from '@/stores/usePortalStore';
@@ -61,18 +66,21 @@ function SidebarContent({
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
         {/* Brand */}
-        <Link
-          to="/"
-          onClick={onCloseMobile}
-          className="flex items-center gap-2.5 px-2 py-1"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-xs">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <span className="text-lg font-bold tracking-tight text-zinc-900">
-            UniPortal
-          </span>
-        </Link>
+        <div className="flex items-center justify-between gap-2 px-2 py-1">
+          <Link
+            to="/"
+            onClick={onCloseMobile}
+            className="flex items-center gap-2.5"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500 text-white shadow-xs">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-zinc-900">
+              UniPortal
+            </span>
+          </Link>
+          <NotificationBell align="left" />
+        </div>
 
         {/* Menu */}
         <div className="space-y-1.5">
@@ -167,6 +175,7 @@ function SidebarContent({
 }
 
 export function Layout() {
+  useNotificationSocket();
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
@@ -181,9 +190,10 @@ export function Layout() {
   };
 
   const isStaff = user?.role === 'STAFF';
+  const normalizedStudentId = user?.studentId?.trim().toUpperCase();
   const studentAvatarUrl = usePortalStore((s) =>
-    user?.studentId
-      ? (s.studentCache[user.studentId]?.student?.avatarUrl ?? null)
+    normalizedStudentId
+      ? (s.studentCache[normalizedStudentId]?.student?.avatarUrl ?? null)
       : null,
   );
   const activeStudentTab =
@@ -213,6 +223,12 @@ export function Layout() {
           to: '/invoices',
           label: t('nav.paymentHistoryAndInvoices'),
           icon: ReceiptText,
+          tab: '',
+        },
+        {
+          to: '/analytics',
+          label: 'Thống kê & Báo cáo',
+          icon: BarChart3,
           tab: '',
         },
       ]
@@ -309,15 +325,18 @@ export function Layout() {
                 UniPortal
               </span>
             </Link>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-xl"
-              onClick={() => setMobileMenuOpen(true)}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-2">
+              <NotificationBell align="right" />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-xl"
+                onClick={() => setMobileMenuOpen(true)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+            </div>
           </header>
 
           <main className="flex-1 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">

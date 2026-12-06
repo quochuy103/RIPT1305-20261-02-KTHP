@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { InvoiceModal } from '@/components/InvoiceModal';
@@ -20,7 +21,6 @@ import { StudentAcademicCard } from '@/components/StudentAcademicCard';
 import { StudentFinanceCard } from '@/components/StudentFinanceCard';
 import { StudentLearningCard } from '@/components/StudentLearningCard';
 import { StudentPaymentHistoryCard } from '@/components/StudentPaymentHistoryCard';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -187,6 +187,12 @@ export function StudentPortalPage() {
     void loadPayments(false);
   }, [loadPayments]);
 
+  useEffect(() => {
+    if (activeTab === 'history') {
+      void loadPayments(false);
+    }
+  }, [activeTab, loadPayments]);
+
   const handleManualRefresh = () => {
     setPaidNotice(null);
     invalidatePayments(studentId);
@@ -201,6 +207,8 @@ export function StudentPortalPage() {
       feeId,
       'VIETQR',
     );
+    invalidatePayments(studentId);
+    void loadPayments(true);
     setQrSession(session);
   };
 
@@ -271,67 +279,90 @@ export function StudentPortalPage() {
         </div>
       </div>
 
-      {paidNotice && (
-        <Alert className="rounded-xl border-emerald-200 bg-emerald-50 text-emerald-900">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              <div className="space-y-1 text-sm">
-                <AlertDescription className="font-medium text-emerald-900">
-                  {paidNotice.message}
-                </AlertDescription>
-                <p className="text-xs text-emerald-800">
-                  {t('invoice.emailNotice')}
-                </p>
-                {paidNotice.emailSentMsg && (
-                  <p className="text-xs font-medium text-indigo-700">
-                    {paidNotice.emailSentMsg}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {paidNotice.transactionId && (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5 rounded-xl border-emerald-300 bg-white text-xs text-emerald-800 hover:bg-emerald-100"
-                    onClick={() => setInvoiceTxId(paidNotice.transactionId!)}
-                  >
-                    <ReceiptText className="h-3.5 w-3.5" />
-                    {t('history.viewInvoice')}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="gap-1.5 rounded-xl bg-indigo-600 text-xs text-white hover:bg-indigo-700"
-                    disabled={paidNotice.sendingEmail}
-                    onClick={() =>
-                      void handleSendQuickInvoiceEmail(paidNotice.transactionId!)
-                    }
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    {paidNotice.sendingEmail
-                      ? t('invoice.sendingEmail')
-                      : t('invoice.sendEmail')}
-                  </Button>
-                </>
-              )}
+      {paidNotice &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPaidNotice(null)}
+          >
+            <div
+              className="relative w-full max-w-md rounded-2xl border border-emerald-200 bg-white p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
                 onClick={() => setPaidNotice(null)}
-                className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
                 title={t('common.close')}
+                aria-label={t('common.close')}
               >
                 <X className="h-4 w-4" />
               </button>
+
+              <div className="flex items-start gap-3 pr-6">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-semibold text-zinc-900">
+                    {paidNotice.message}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-zinc-600">
+                    {t('invoice.emailNotice')}
+                  </p>
+                  {paidNotice.emailSentMsg && (
+                    <p className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700">
+                      {paidNotice.emailSentMsg}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                {paidNotice.transactionId && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1.5 rounded-xl border-emerald-300 bg-white text-xs text-emerald-800 hover:bg-emerald-50"
+                      onClick={() => setInvoiceTxId(paidNotice.transactionId!)}
+                    >
+                      <ReceiptText className="h-3.5 w-3.5" />
+                      {t('history.viewInvoice')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="gap-1.5 rounded-xl bg-indigo-600 text-xs text-white hover:bg-indigo-700"
+                      disabled={paidNotice.sendingEmail}
+                      onClick={() =>
+                        void handleSendQuickInvoiceEmail(paidNotice.transactionId!)
+                      }
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      {paidNotice.sendingEmail
+                        ? t('invoice.sendingEmail')
+                        : t('invoice.sendEmail')}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="rounded-xl text-xs text-zinc-600 hover:bg-zinc-100"
+                  onClick={() => setPaidNotice(null)}
+                >
+                  {t('common.close')}
+                </Button>
+              </div>
             </div>
-          </div>
-        </Alert>
-      )}
+          </div>,
+          document.body,
+        )}
 
       {activeTab === 'overview' && (
         <div className="space-y-5">

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { AnalyticsPage } from '@/pages/AnalyticsPage';
 import { FinanceManagePage } from '@/pages/FinanceManagePage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -50,6 +51,14 @@ export function App() {
           element={
             <ProtectedRoute allowedRoles={['STAFF']}>
               <PaymentHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute allowedRoles={['STAFF']}>
+              <AnalyticsPage />
             </ProtectedRoute>
           }
         />

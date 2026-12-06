@@ -103,9 +103,13 @@ export function PaymentHistoryPage() {
       setLoading(true);
       setError(null);
       try {
+        let studentsOk = true;
         const [paymentList, studentList] = await Promise.all([
           portalApi.getPayments(),
-          portalApi.getStudents().catch(() => [] as Student[]),
+          portalApi.getStudents().catch(() => {
+            studentsOk = false;
+            return [] as Student[];
+          }),
         ]);
         const map: Record<string, Student> = {};
         for (const sv of studentList) {
@@ -113,7 +117,9 @@ export function PaymentHistoryPage() {
         }
         setStudentsMap(map);
         setPayments(paymentList);
-        setAllPaymentsCache(paymentList, studentList);
+        if (studentsOk) {
+          setAllPaymentsCache(paymentList, studentList);
+        }
       } catch (err) {
         setError(
           err instanceof Error

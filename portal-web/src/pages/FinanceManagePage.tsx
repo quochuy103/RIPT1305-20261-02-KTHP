@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Download,
   Plus,
   RefreshCw,
   Search,
@@ -14,6 +15,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { NoticePopup } from '@/components/NoticePopup';
+import { downloadCsv } from '@/lib/csv';
+import { compareSemester } from '@/lib/semester';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -152,10 +155,18 @@ export function FinanceManagePage() {
       setLoading(true);
       setError(null);
       try {
+        let studentsOk = true;
+        let semestersOk = true;
         const [tuitionList, studentList, semesterList] = await Promise.all([
           portalApi.getAllTuitions(),
-          portalApi.getStudents().catch(() => [] as Student[]),
-          portalApi.getSemesters().catch(() => [] as SemesterItem[]),
+          portalApi.getStudents().catch(() => {
+            studentsOk = false;
+            return [] as Student[];
+          }),
+          portalApi.getSemesters().catch(() => {
+            semestersOk = false;
+            return [] as SemesterItem[];
+          }),
         ]);
         const map: Record<string, Student> = {};
         for (const sv of studentList) {
@@ -164,7 +175,9 @@ export function FinanceManagePage() {
         setStudentsMap(map);
         setTuitions(tuitionList);
         setSemesters(semesterList);
-        setFinanceListCache(tuitionList, studentList, semesterList);
+        if (studentsOk && semestersOk) {
+          setFinanceListCache(tuitionList, studentList, semesterList);
+        }
       } catch (err) {
         setError(
           err instanceof Error
@@ -236,7 +249,7 @@ export function FinanceManagePage() {
     if (!activeGroup) return [];
     return Array.from(
       new Set(activeGroup.items.map((i) => i.semester).filter(Boolean)),
-    ).sort();
+    ).sort(compareSemester);
   }, [activeGroup]);
 
   const effectiveSemester =
@@ -310,6 +323,56 @@ export function FinanceManagePage() {
     { id: 'PAID', label: t('status.PAID') },
   ];
 
+  const handleExportDebtReport = () => {
+    const rows = groups.flatMap((g) =>
+      g.items
+        .filter((item) => {
+          if (statusFilter !== 'ALL' && item.status !== statusFilter) {
+            return false;
+          }
+          if (
+            effectiveSemester !== 'ALL' &&
+            item.semester !== effectiveSemester
+          ) {
+            return false;
+          }
+          return true;
+        })
+        .map((item) => [
+          g.studentId,
+          g.fullName,
+          g.className,
+          g.cohort,
+          item.feeId,
+          item.semester,
+          item.title,
+          item.amount,
+          item.paidAmount,
+          Math.max(0, item.amount - item.paidAmount),
+          item.status,
+          item.dueDate,
+        ]),
+    );
+    downloadCsv(
+      `bao-cao-cong-no-hoc-phi-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        'Mã SV',
+        'Họ và tên',
+        'Lớp',
+        'Khóa',
+        'Mã khoản thu',
+        'Học kỳ',
+        'Tên khoản thu',
+        'Tổng tiền',
+        'Đã đóng',
+        'Còn nợ',
+        'Trạng thái',
+        'Hạn đóng',
+      ],
+      rows,
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -322,6 +385,17 @@ export function FinanceManagePage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={loading || groups.length === 0}
+            className="gap-1.5 rounded-xl bg-white"
+            onClick={handleExportDebtReport}
+          >
+            <Download className="h-3.5 w-3.5" />
+            Xuất báo cáo CSV
+          </Button>
           <Button
             type="button"
             variant="outline"

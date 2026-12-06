@@ -22,6 +22,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { NoticePopup } from '@/components/NoticePopup';
 import { StudentLookupForm } from '@/components/StudentLookupForm';
+import { compareSemester } from '@/lib/semester';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -167,7 +168,7 @@ export function HomePage() {
     if (!learning.data) return [];
     return Array.from(
       new Set(learning.data.courses.map((c) => c.semester).filter(Boolean)),
-    ).sort();
+    ).sort(compareSemester);
   }, [learning.data]);
 
   const effectiveCourseSemester =
@@ -213,6 +214,18 @@ export function HomePage() {
     e.preventDefault();
     if (!student) return;
     setCourseErr(null);
+    const courseCode = newCourseCode.trim().toUpperCase();
+    const courseName = newCourseName.trim();
+    const semester = newCourseSemester.trim();
+    const credits = Number(newCourseCredits);
+    if (!courseCode || !courseName || !semester) {
+      setCourseErr('Vui lòng nhập đầy đủ mã học phần, tên môn và học kỳ.');
+      return;
+    }
+    if (!Number.isInteger(credits) || credits < 1 || credits > 15) {
+      setCourseErr('Số tín chỉ phải là số nguyên từ 1 đến 15.');
+      return;
+    }
     const parsedScore =
       newCourseScore.trim() === '' ? null : Number(newCourseScore);
     if (
@@ -225,10 +238,10 @@ export function HomePage() {
     setAddingCourse(true);
     try {
       await portalApi.addLearningRecord(student.studentId, {
-        courseCode: newCourseCode.trim().toUpperCase(),
-        courseName: newCourseName.trim(),
-        credits: Number(newCourseCredits) || 3,
-        semester: newCourseSemester.trim(),
+        courseCode,
+        courseName,
+        credits,
+        semester,
         score: parsedScore,
       });
       setNewCourseCode('');
@@ -337,7 +350,7 @@ export function HomePage() {
       ]
         .map(esc)
         .join(','),
-      ...filteredCourses.map((c) =>
+      ...learning.data.courses.map((c) =>
         [
           c.courseCode,
           c.courseName,

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useNotificationStore } from '@/stores/useNotificationStore';
 import { usePortalStore } from '@/stores/usePortalStore';
 import type { AuthUser, LoginResponse } from '@/types/portal';
 
@@ -24,6 +25,9 @@ export const useAuthStore = create<AuthStoreState>()(
 
       setSession: (data) => {
         usePortalStore.getState().clearAllCache();
+        useNotificationStore
+          .getState()
+          .setUserKey(`${data.user.role}:${data.user.username}`);
         set({
           accessToken: data.accessToken,
           expiresAt: data.expiresAt,
@@ -34,6 +38,7 @@ export const useAuthStore = create<AuthStoreState>()(
 
       logout: (reason = 'manual') => {
         usePortalStore.getState().clearAllCache();
+        useNotificationStore.getState().setUserKey(null);
         set({
           accessToken: null,
           expiresAt: null,

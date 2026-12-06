@@ -199,7 +199,7 @@ export function StudentsManagePage() {
     try {
       const created = await createStudent(values);
       setSubmitSuccess(
-        `Đã thêm sinh viên ${created.studentId} (${created.fullName}) và cấp tài khoản ${created.studentId.toLowerCase()}@ptit.stu.edu.vn.`,
+        `Đã thêm sinh viên ${created.studentId} (${created.fullName}) và cấp tài khoản ${created.portalAccount || created.email}.`,
       );
       reset();
       setCreateOpen(false);

@@ -577,34 +577,48 @@ export function FinanceManagePage() {
               })}
             </div>
 
-            {activeGroup && (
+            {activeGroup && (() => {
+              const scopedItems =
+                effectiveSemester === 'ALL'
+                  ? activeGroup.items
+                  : activeGroup.items.filter(
+                      (i) => i.semester === effectiveSemester,
+                    );
+              const scopedTotal = scopedItems.reduce((s, i) => s + i.amount, 0);
+              const scopedPaid = scopedItems.reduce(
+                (s, i) => s + i.paidAmount,
+                0,
+              );
+              const scopedRemaining = Math.max(0, scopedTotal - scopedPaid);
+              return (
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
                   <p className="text-[11px] text-zinc-500">{t('fields.totalMustPay')}</p>
                   <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-900">
-                    {formatVnd(activeGroup.totalAmount)}
+                    {formatVnd(scopedTotal)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
                   <p className="text-[11px] text-zinc-500">{t('fields.paidAmount')}</p>
                   <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-700">
-                    {formatVnd(activeGroup.paidAmount)}
+                    {formatVnd(scopedPaid)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-zinc-200/70 bg-zinc-50/70 px-3 py-2">
                   <p className="text-[11px] text-zinc-500">{t('fields.remainingDebt')}</p>
                   <p
                     className={`mt-0.5 text-sm font-bold tabular-nums ${
-                      activeGroup.remainingDebt > 0
+                      scopedRemaining > 0
                         ? 'text-rose-600'
                         : 'text-emerald-700'
                     }`}
                   >
-                    {formatVnd(activeGroup.remainingDebt)}
+                    {formatVnd(scopedRemaining)}
                   </p>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </CardHeader>
 
           <CardContent className="space-y-3 pt-0">

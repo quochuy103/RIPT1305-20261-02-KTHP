@@ -146,6 +146,12 @@ export function HomePage() {
     setUpdateMsg(null);
     setUpdateErr(null);
     setCourseErr(null);
+    setAddCourseOpen(false);
+    setNewCourseCode('');
+    setNewCourseName('');
+    setNewCourseCredits(3);
+    setNewCourseSemester('HK1 2025-2026');
+    setNewCourseScore('');
     setEditingCourseId(null);
     setCourseSemesterFilter('ALL');
     setCourseStatusFilter('ALL');

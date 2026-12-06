@@ -81,15 +81,21 @@ export function StudentAcademicCard({
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !onUploadAvatar) return;
+    setAvatarError(null);
     setUploadingAvatar(true);
     try {
       const dataUrl = await compressImageToDataUrl(file);
       await onUploadAvatar(dataUrl);
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error ? err.message : t('academicCard.avatarError'),
+      );
     } finally {
       setUploadingAvatar(false);
     }
@@ -155,6 +161,12 @@ export function StudentAcademicCard({
 
         {!state.loading && state.data && (
           <div className="space-y-4">
+            {avatarError && (
+              <Alert variant="destructive" className="rounded-xl">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{avatarError}</AlertDescription>
+              </Alert>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-zinc-50/50 p-3.5">
               <div className="flex items-center gap-3">
                 <div className="relative shrink-0">

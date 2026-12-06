@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { setAppLanguage } from '@/i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,9 +20,8 @@ import { loginSchema, type LoginFormValues } from '@/lib/schemas';
 import { useAuthStore } from '@/stores/useAuthStore';
 
 export function LoginPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const currentLang = i18n.language === 'en' ? 'en' : 'vi';
   const [searchParams, setSearchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const sessionNotice = useAuthStore((s) => s.sessionNotice);
@@ -82,30 +80,6 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] px-4 py-8">
       <Card className="relative w-full max-w-md rounded-2xl border-zinc-200/80 bg-white shadow-sm">
-        <div className="absolute top-4 right-4 inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] font-semibold">
-          <button
-            type="button"
-            onClick={() => setAppLanguage('vi')}
-            className={`rounded-md px-2 py-0.5 transition-colors ${
-              currentLang === 'vi'
-                ? 'bg-zinc-900 text-white'
-                : 'text-zinc-500 hover:text-zinc-900'
-            }`}
-          >
-            VI
-          </button>
-          <button
-            type="button"
-            onClick={() => setAppLanguage('en')}
-            className={`rounded-md px-2 py-0.5 transition-colors ${
-              currentLang === 'en'
-                ? 'bg-zinc-900 text-white'
-                : 'text-zinc-500 hover:text-zinc-900'
-            }`}
-          >
-            EN
-          </button>
-        </div>
         <CardHeader className="space-y-2 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500 text-white shadow-xs">
             <Sparkles className="h-6 w-6" />

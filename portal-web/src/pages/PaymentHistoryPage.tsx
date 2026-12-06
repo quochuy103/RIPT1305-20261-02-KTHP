@@ -204,6 +204,7 @@ export function PaymentHistoryPage() {
     { id: 'SUCCESS', label: t('status.SUCCESS') },
     { id: 'PENDING', label: t('status.PENDING') },
     { id: 'EXPIRED', label: t('status.EXPIRED') },
+    { id: 'FAILED', label: t('status.FAILED') },
   ];
 
   return (

@@ -60,6 +60,11 @@ export class StudentsController {
     return this.studentsService.update(studentId, dto);
   }
 
+  @Delete('students/:studentId')
+  remove(@Param('studentId') studentId: string) {
+    return this.studentsService.remove(studentId);
+  }
+
   @Patch('students/:studentId/avatar')
   updateAvatar(
     @Param('studentId') studentId: string,

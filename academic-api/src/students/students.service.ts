@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, Not, Repository } from 'typeorm';
 import { CreateLearningRecordDto } from './dto/create-learning-record.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateLearningRecordDto } from './dto/update-learning-record.dto';
@@ -182,6 +182,29 @@ export class StudentsService {
     await studentRepo.save(student);
   }
 
+  private async assertSingleInProgressSemester(
+    learningRepo: Repository<LearningRecordEntity>,
+    studentId: string,
+    semester: string,
+    excludeRecordId?: number,
+  ): Promise<void> {
+    const other = await learningRepo.findOne({
+      where: {
+        studentId,
+        status: 'IN_PROGRESS',
+        semester: Not(semester),
+        ...(excludeRecordId !== undefined ? { id: Not(excludeRecordId) } : {}),
+      },
+    });
+    if (other) {
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        message: `Sinh viên ${studentId} đang có học phần ở trạng thái "Đang học" tại học kỳ ${other.semester}. Không thể có trạng thái "Đang học" ở 2 học kỳ cùng lúc.`,
+      });
+    }
+  }
+
   async addLearningRecord(
     rawId: string,
     dto: CreateLearningRecordDto,
@@ -206,13 +229,31 @@ export class StudentsService {
       }
 
       const hasScore = dto.score !== null && dto.score !== undefined;
-      const status =
-        dto.status ??
-        (hasScore
-          ? (dto.score ?? 0) >= 4
-            ? 'PASSED'
-            : 'FAILED'
-          : 'IN_PROGRESS');
+      let status: 'PASSED' | 'IN_PROGRESS' | 'FAILED';
+      let score: number | null;
+      if (dto.status === 'IN_PROGRESS') {
+        status = 'IN_PROGRESS';
+        score = null;
+      } else if (hasScore) {
+        score = dto.score!;
+        status = score >= 4 ? 'PASSED' : 'FAILED';
+      } else {
+        if (dto.status === 'PASSED' || dto.status === 'FAILED') {
+          throw new BadRequestException(
+            'Phải nhập điểm trước khi đặt trạng thái Hoàn thành hoặc Trượt môn.',
+          );
+        }
+        status = 'IN_PROGRESS';
+        score = null;
+      }
+
+      if (status === 'IN_PROGRESS') {
+        await this.assertSingleInProgressSemester(
+          learningRepo,
+          student.studentId,
+          dto.semester,
+        );
+      }
 
       const record = learningRepo.create({
         studentId: student.studentId,
@@ -220,7 +261,7 @@ export class StudentsService {
         courseName: dto.courseName,
         credits: dto.credits,
         semester: dto.semester,
-        score: status === 'IN_PROGRESS' ? null : hasScore ? dto.score! : null,
+        score,
         status,
       });
 
@@ -269,21 +310,37 @@ export class StudentsService {
         }
         record.semester = dto.semester;
       }
-      if (dto.score !== undefined) {
+      if (dto.status === 'IN_PROGRESS') {
+        record.status = 'IN_PROGRESS';
+        record.score = null;
+      } else if (dto.score !== undefined) {
         record.score = dto.score;
-        record.status =
-          dto.status ??
-          (dto.score !== null
-            ? dto.score >= 4
-              ? 'PASSED'
-              : 'FAILED'
-            : 'IN_PROGRESS');
+        if (dto.score !== null) {
+          record.status = dto.score >= 4 ? 'PASSED' : 'FAILED';
+        } else {
+          if (dto.status === 'PASSED' || dto.status === 'FAILED') {
+            throw new BadRequestException(
+              'Phải nhập điểm trước khi đặt trạng thái Hoàn thành hoặc Trượt môn.',
+            );
+          }
+          record.status = 'IN_PROGRESS';
+        }
       } else if (dto.status !== undefined) {
-        record.status = dto.status;
+        if (record.score === null) {
+          throw new BadRequestException(
+            'Phải nhập điểm trước khi đặt trạng thái Hoàn thành hoặc Trượt môn.',
+          );
+        }
+        record.status = record.score >= 4 ? 'PASSED' : 'FAILED';
       }
 
       if (record.status === 'IN_PROGRESS') {
-        record.score = null;
+        await this.assertSingleInProgressSemester(
+          learningRepo,
+          student.studentId,
+          record.semester,
+          record.id,
+        );
       }
 
       const saved = await learningRepo.save(record);
@@ -336,5 +393,18 @@ export class StudentsService {
     }
     student.avatarUrl = trimmed || null;
     return this.studentRepo.save(student);
+  }
+
+  async remove(rawId: string): Promise<{ deleted: true; studentId: string }> {
+    const student = await this.findOne(rawId);
+    await this.dataSource.transaction(async (manager) => {
+      await manager
+        .getRepository(LearningRecordEntity)
+        .delete({ studentId: student.studentId });
+      await manager
+        .getRepository(StudentEntity)
+        .delete({ studentId: student.studentId });
+    });
+    return { deleted: true, studentId: student.studentId };
   }
 }

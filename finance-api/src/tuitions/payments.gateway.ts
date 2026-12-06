@@ -194,6 +194,16 @@ export class PaymentsGateway
       const room = `txn:${payload.transactionId}`;
       void client.join(room);
 
+      if (
+        existing &&
+        existing.status === 'PENDING' &&
+        new Date(existing.expiresAt).getTime() <= Date.now()
+      ) {
+        existing.status = 'EXPIRED';
+        existing.completedAt = new Date().toISOString();
+        await this.paymentRepo.save(existing);
+      }
+
       if (existing && existing.status !== 'PENDING') {
         client.emit('payment:updated', {
           transactionId: existing.transactionId,

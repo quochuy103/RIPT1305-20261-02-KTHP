@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,10 +13,11 @@ import type { CourseStatus } from '../entities/learning-record.entity';
 
 export class UpdateLearningRecordDto {
   @IsOptional()
-  @IsString()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @IsString()
+  @IsNotEmpty({ message: 'Tên học phần không được để trống' })
   courseName?: string;
 
   @IsOptional()
@@ -25,10 +27,11 @@ export class UpdateLearningRecordDto {
   credits?: number;
 
   @IsOptional()
-  @IsString()
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @IsString()
+  @IsNotEmpty({ message: 'Học kỳ không được để trống' })
   semester?: string;
 
   @IsOptional()

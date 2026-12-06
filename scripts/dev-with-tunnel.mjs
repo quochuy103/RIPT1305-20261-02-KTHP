@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   prefixStream,
   resolveCloudflaredBin,
@@ -56,7 +56,12 @@ async function main() {
 
   const shutdown = () => {
     for (const child of children) {
-      if (child && !child.killed) {
+      if (!child || child.killed) continue;
+      if (process.platform === 'win32' && child.pid) {
+        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+          stdio: 'ignore',
+        });
+      } else {
         child.kill();
       }
     }

@@ -75,6 +75,8 @@ export interface WebhookPayload {
 export class TuitionsService {
   private readonly paymentInternalUrl =
     process.env.PAYMENT_INTERNAL_URL || 'http://localhost:3003';
+  private readonly paymentInternalSecret =
+    process.env.PAYMENT_INTERNAL_SECRET || 'btl-topic04-internal-secret';
   private readonly webhookSecret =
     process.env.WEBHOOK_SECRET || 'btl-topic04-webhook-secret';
 
@@ -377,7 +379,10 @@ export class TuitionsService {
     try {
       const regRes = await fetch(`${this.paymentInternalUrl}/api/sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-internal-secret': this.paymentInternalSecret,
+        },
         body: JSON.stringify({
           transactionId,
           studentId,
@@ -398,8 +403,24 @@ export class TuitionsService {
       );
     }
 
-    // Chỉ hủy các giao dịch PENDING cũ sau khi Payment Service đã tạo phiên mới thành công
+    // Khóa khoản học phí, kiểm tra lại công nợ còn lại và hủy các giao dịch PENDING cũ trong transaction
     await this.dataSource.transaction(async (manager) => {
+      const lockedItem = await manager
+        .getRepository(TuitionEntity)
+        .createQueryBuilder('t')
+        .setLock('pessimistic_write')
+        .where('t.studentId = :studentId AND t.feeId = :feeId', {
+          studentId,
+          feeId: item.feeId,
+        })
+        .getOne();
+
+      if (!lockedItem || lockedItem.amount - lockedItem.paidAmount <= 0) {
+        throw new BadRequestException(
+          `Khoản học phí ${item.feeId} đã được thanh toán đầy đủ.`,
+        );
+      }
+
       await manager
         .getRepository(PaymentTransactionEntity)
         .createQueryBuilder()
@@ -563,6 +584,17 @@ export class TuitionsService {
   }
 
   async findPayments(filters?: { studentId?: string; status?: string }) {
+    const nowIso = new Date().toISOString();
+    await this.paymentRepo
+      .createQueryBuilder()
+      .update(PaymentTransactionEntity)
+      .set({ status: 'EXPIRED', completedAt: nowIso })
+      .where('status = :status AND expiresAt <= :nowIso', {
+        status: 'PENDING',
+        nowIso,
+      })
+      .execute();
+
     const qb = this.paymentRepo.createQueryBuilder('p');
     if (filters?.studentId?.trim()) {
       qb.andWhere('UPPER(p.studentId) = :studentId', {

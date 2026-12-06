@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Header,
+  Headers,
   Param,
   Post,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PaymentService, type PaymentSession } from './payment.service';
 
@@ -23,6 +26,9 @@ const escapeHtml = (value: string | number | null | undefined): string =>
 
 @Controller()
 export class PaymentController {
+  private readonly internalSecret =
+    process.env.PAYMENT_INTERNAL_SECRET || 'btl-topic04-internal-secret';
+
   constructor(private readonly paymentService: PaymentService) {}
 
   @Get('health')
@@ -31,7 +37,16 @@ export class PaymentController {
   }
 
   @Post('api/sessions')
-  registerSession(@Body() body: Omit<PaymentSession, 'status'>) {
+  registerSession(
+    @Headers('x-internal-secret') secret: string | undefined,
+    @Body() body: Omit<PaymentSession, 'status'>,
+  ) {
+    if (secret !== this.internalSecret) {
+      throw new UnauthorizedException('Thiếu hoặc sai x-internal-secret.');
+    }
+    if (!body?.transactionId || !body?.studentId || !body?.feeId || !body?.amount) {
+      throw new BadRequestException('Thiếu thông tin phiên thanh toán.');
+    }
     return this.paymentService.registerSession(body);
   }
 
@@ -119,7 +134,9 @@ export class PaymentController {
           body: JSON.stringify({ outcome })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Lỗi xử lý');
+        if (!res.ok || (outcome === 'SUCCESS' && !data.ok)) {
+          throw new Error(data.message || 'Không thể hoàn tất thanh toán.');
+        }
         document.getElementById('actions').style.display = 'none';
         resBox.className = 'msg ' + (outcome === 'SUCCESS' ? 'ok' : 'err');
         resBox.textContent = outcome === 'SUCCESS'

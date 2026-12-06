@@ -43,6 +43,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit() {
     await this.ensureUsersTable();
+    await this.seedDefaultUsersIfEmpty();
   }
 
   private async ensureUsersTable() {
@@ -61,6 +62,61 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         KEY idx_users_studentId (studentId)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+  }
+
+  private async seedDefaultUsersIfEmpty() {
+    const [rows] = await this.pool.query<RowDataPacket[]>(
+      'SELECT COUNT(*) AS cnt FROM users',
+    );
+    const count = Number(rows[0]?.cnt ?? 0);
+    if (count > 0) return;
+
+    const defaultHash = this.hashPassword('123456');
+    const defaults: Array<[string, string, UserRole, string | null]> = [
+      ['an.n.v.sv001@ptit.stu.edu.vn', 'Nguyễn Văn An', 'STUDENT', 'SV001'],
+      ['binh.t.t.sv002@ptit.stu.edu.vn', 'Trần Thị Bình', 'STUDENT', 'SV002'],
+      ['cuong.l.h.sv003@ptit.stu.edu.vn', 'Lê Hoàng Cường', 'STUDENT', 'SV003'],
+      ['dung.p.m.sv004@ptit.stu.edu.vn', 'Phạm Minh Dung', 'STUDENT', 'SV004'],
+      ['huy.h.g.sv005@ptit.stu.edu.vn', 'Hoàng Gia Huy', 'STUDENT', 'SV005'],
+      ['lan.v.t.sv006@ptit.stu.edu.vn', 'Vũ Thị Lan', 'STUDENT', 'SV006'],
+      ['bao.d.q.sv007@ptit.stu.edu.vn', 'Đặng Quốc Bảo', 'STUDENT', 'SV007'],
+      ['mai.b.n.sv008@ptit.stu.edu.vn', 'Bùi Ngọc Mai', 'STUDENT', 'SV008'],
+      ['thinh.n.d.sv009@ptit.stu.edu.vn', 'Ngô Đức Thịnh', 'STUDENT', 'SV009'],
+      ['vy.d.t.sv010@ptit.stu.edu.vn', 'Đinh Thảo Vy', 'STUDENT', 'SV010'],
+      ['daotao1@ptit.stu.edu.vn', 'Cán bộ Phòng Đào tạo', 'STAFF', null],
+    ];
+
+    for (const [email, fullName, role, studentId] of defaults) {
+      await this.pool.query(
+        'INSERT IGNORE INTO users (email, passwordHash, fullName, role, studentId, isActive) VALUES (?, ?, ?, ?, ?, 1)',
+        [email, defaultHash, fullName, role, studentId],
+      );
+    }
+  }
+
+  async ensureStudentUserAvailable(
+    studentId?: string,
+    emailRaw?: string,
+  ): Promise<void> {
+    const normalizedId = (studentId || '').trim().toUpperCase();
+    const candidateEmail = (emailRaw || '').trim().toLowerCase();
+    if (!normalizedId && !candidateEmail) return;
+
+    const [existing] = await this.pool.query<UserRow[]>(
+      'SELECT id, email, studentId FROM users WHERE LOWER(email) = ? OR studentId = ? LIMIT 1',
+      [candidateEmail, normalizedId],
+    );
+    if (existing.length > 0) {
+      const dup = existing[0];
+      if (candidateEmail && dup.email.toLowerCase() === candidateEmail) {
+        throw new ConflictException(
+          `Email ${candidateEmail} đã tồn tại trong hệ thống tài khoản.`,
+        );
+      }
+      throw new ConflictException(
+        `Tài khoản cho sinh viên ${normalizedId} đã tồn tại.`,
+      );
+    }
   }
 
   async onModuleDestroy() {

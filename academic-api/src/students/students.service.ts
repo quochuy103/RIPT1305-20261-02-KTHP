@@ -280,9 +280,10 @@ export class StudentsService {
             : 'IN_PROGRESS');
       } else if (dto.status !== undefined) {
         record.status = dto.status;
-        if (dto.status === 'IN_PROGRESS') {
-          record.score = null;
-        }
+      }
+
+      if (record.status === 'IN_PROGRESS') {
+        record.score = null;
       }
 
       const saved = await learningRepo.save(record);
@@ -320,13 +321,12 @@ export class StudentsService {
     avatarUrl: string | null,
   ): Promise<StudentEntity> {
     const student = await this.findOne(rawId);
+    const trimmed = typeof avatarUrl === 'string' ? avatarUrl.trim() : null;
     if (
-      avatarUrl !== null &&
-      typeof avatarUrl === 'string' &&
-      avatarUrl.length > 0 &&
-      !avatarUrl.startsWith('data:image/') &&
-      !avatarUrl.startsWith('http://') &&
-      !avatarUrl.startsWith('https://')
+      trimmed &&
+      !trimmed.startsWith('data:image/') &&
+      !trimmed.startsWith('http://') &&
+      !trimmed.startsWith('https://')
     ) {
       throw new BadRequestException({
         statusCode: 400,
@@ -334,7 +334,7 @@ export class StudentsService {
         message: 'Định dạng ảnh đại diện không hợp lệ.',
       });
     }
-    student.avatarUrl = avatarUrl && avatarUrl.trim() ? avatarUrl.trim() : null;
+    student.avatarUrl = trimmed || null;
     return this.studentRepo.save(student);
   }
 }

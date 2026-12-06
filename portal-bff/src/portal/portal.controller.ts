@@ -109,7 +109,11 @@ export class PortalController {
   @Post('academic/students')
   @Roles('STAFF')
   @HttpCode(HttpStatus.CREATED)
-  async createStudent(@Body() body: unknown) {
+  async createStudent(@Body() body: { studentId?: string; email?: string }) {
+    await this.authService.ensureStudentUserAvailable(
+      body?.studentId,
+      body?.email,
+    );
     const result = await this.portalService.forwardRequest(
       'Academic API',
       'academic',

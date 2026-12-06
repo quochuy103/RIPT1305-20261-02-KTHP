@@ -103,6 +103,11 @@ export class PaymentService {
 
     const finalStatus = resData?.status ?? outcome;
     session.status = finalStatus;
+    if (finalStatus === 'EXPIRED') {
+      throw new BadRequestException(
+        'Mã QR đã hết hạn, vui lòng tạo mã thanh toán mới.',
+      );
+    }
     return { ok: finalStatus === 'SUCCESS', status: finalStatus, gatewayRef };
   }
 }
